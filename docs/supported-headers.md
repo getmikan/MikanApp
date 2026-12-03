@@ -132,6 +132,8 @@ Sent by a mikan panel only to a request with `x-mikan-features` (§1); no `X-Bra
 
 Any X-Mikan-* header marks the subscription as a mikan panel's (`service/mikan/MikanPanel`): only then does the app use the panel's app endpoints, and an endpoint that answers 404 is hidden as one the panel does not have. The endpoints live under the subscription link's own path (`<link>/app/<name>`, without the link's query), whatever it is: the link of a panel a client was imported from, `/sub/<token>/clash` say, included.
 
+Every download also keeps its answer's standard `Date` in `fetch-headers.json` (as IMF-fixdate; the start of the download by the device's clock when the answer had none): when the panel made the profile. `POST app/reach` sends it as `profile_at` with the results checked against that profile, so a server the panel changed since counts as stale.
+
 ---
 
 ## 3. Activation rules

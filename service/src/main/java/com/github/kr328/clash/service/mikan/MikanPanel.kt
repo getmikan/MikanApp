@@ -3,6 +3,10 @@ package com.github.kr328.clash.service.mikan
 import com.github.kr328.clash.common.util.MikanGroups
 import com.github.kr328.clash.service.util.FetchHeadersFile
 import java.io.File
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -19,10 +23,23 @@ data class MikanPanel(
      * app asked for it.
      */
     val connVersion: String?,
+    /**
+     * When the panel made the downloaded profile, Unix seconds: the `Date` of the answer that
+     * brought it, by the panel's clock, or the device's clock when the download began if the
+     * answer had none (the Go download keeps one of them). `POST app/reach` sends it as
+     * `profile_at`. null: the profile was downloaded before the app kept it.
+     */
+    val profileAtSeconds: Long?,
 ) {
     companion object {
         /** The response header, lowercased as `fetch-headers.json` keeps its keys. */
         const val CONN_HEADER = "x-mikan-conn"
+
+        /** The answer's Date as `fetch-headers.json` keeps it. */
+        const val DATE_HEADER = "date"
+
+        /** IMF-fixdate, the one form of an HTTP date the Go download writes (`http.TimeFormat`). */
+        private const val IMF_FIXDATE = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
 
         private val cache = ConcurrentHashMap<String, Pair<Long, MikanPanel?>>()
 
@@ -42,7 +59,21 @@ data class MikanPanel(
             val conn = headers.get(CONN_HEADER)?.trim()?.takeIf { it.isNotEmpty() }
             val groups = headers.get(MikanGroups.HEADER)
             if (conn == null && groups == null) return null
-            return MikanPanel(conn)
+            return MikanPanel(conn, secondsOf(headers.get(DATE_HEADER)))
+        }
+
+        /** Unix seconds of an IMF-fixdate ("Thu, 03 Dec 2026 09:58:12 GMT"); null for anything else. */
+        private fun secondsOf(date: String?): Long? {
+            val text = date?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            // One per call: SimpleDateFormat is not thread-safe.
+            val format = SimpleDateFormat(IMF_FIXDATE, Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+                isLenient = false
+            }
+            val position = ParsePosition(0)
+            val parsed = format.parse(text, position)
+            if (parsed == null || position.index != text.length) return null
+            return (parsed.time / 1000).takeIf { it > 0 }
         }
     }
 }

@@ -1,6 +1,10 @@
 package fetchheaders
 
-import "strings"
+import (
+	"net/http"
+	"strings"
+	"time"
+)
 
 var allowlist = map[string]struct{}{
 	"support-url": {}, "x-support-url": {}, "support_url": {},
@@ -36,6 +40,9 @@ var allowlist = map[string]struct{}{
 	// A mikan panel's connections' version (MikanPanel.kt), sent to the app that asks for it with
 	// X-Mikan-Features: conn; GET app/changes compares it.
 	"x-mikan-conn": {},
+	// When the profile was made, by the panel's clock (WithDate): a mikan panel's POST app/reach
+	// takes it as the time of the profile the app checked (MikanPanel.kt).
+	"date": {},
 }
 
 func Filter(header map[string][]string) map[string]string {
@@ -48,4 +55,26 @@ func Filter(header map[string][]string) map[string]string {
 		flat[lowerKey] = strings.Join(values, ", ")
 	}
 	return flat
+}
+
+// WithDate is header with the Date a kept answer holds: its own when it reads as an HTTP-date,
+// else fetchedAt, the device's clock when the download began, as a recipient adds one to an
+// answer without it that it keeps (RFC 9110, 6.6.1). Either is written as IMF-fixdate. header
+// itself is left as it is.
+func WithDate(header map[string][]string, fetchedAt time.Time) map[string][]string {
+	date := fetchedAt
+	dated := make(map[string][]string, len(header)+1)
+	for key, values := range header {
+		if !strings.EqualFold(key, "Date") {
+			dated[key] = values
+			continue
+		}
+		if len(values) > 0 {
+			if t, err := http.ParseTime(values[0]); err == nil {
+				date = t
+			}
+		}
+	}
+	dated["Date"] = []string{date.UTC().Format(http.TimeFormat)}
+	return dated
 }
