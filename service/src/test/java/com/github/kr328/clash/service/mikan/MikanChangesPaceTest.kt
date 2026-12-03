@@ -15,10 +15,24 @@ class MikanChangesPaceTest {
     private val downloaded = "10.0f9e8d7c6b5a4932"
     private val quiet = "12.0f9e8d7c6b5a4932"
 
+    /** A change the panel announced against [downloaded], and a version of other servers at its counter. */
+    private val announced = "11.1111111111111111"
+    private val disagreeing = "11.2222222222222222"
+
     private fun assertAround(expected: Long, actual: Long) {
         val low = (expected * 0.9).toLong()
         val high = (expected * 1.1).toLong()
         assertTrue(actual in low..high, "$actual is not within $low..$high")
+    }
+
+    /** A `changed: true` and the refresh after it: the profile holds [held] now. */
+    private fun MikanChangesPace.refresh(
+        held: String?,
+        before: String? = downloaded,
+        announced: String = this@MikanChangesPaceTest.announced,
+    ): Long? {
+        changed()
+        return refreshed(announced, before, held, nextSeconds = 0)
     }
 
     @Test
@@ -27,7 +41,9 @@ class MikanChangesPaceTest {
         assertEquals(0, pace.unchanged(0, quiet, downloaded))
         assertEquals(30_000, pace.unchanged(30, quiet, downloaded))
         pace.changed()
-        assertEquals(0, pace.refreshed(matches = true, nextSeconds = 0))
+        assertEquals(0, pace.refreshed(announced, downloaded, announced, nextSeconds = 0))
+        pace.changed()
+        assertEquals(30_000, pace.refreshed(announced, downloaded, announced, nextSeconds = 30))
     }
 
     @Test
@@ -69,24 +85,75 @@ class MikanChangesPaceTest {
     @Test
     fun twoRefreshesInARowThatMissTheVersionStop() {
         val pace = MikanChangesPace()
-        pace.changed()
-        assertEquals(0, pace.refreshed(matches = false, nextSeconds = 0))
-        pace.changed()
-        assertNull(pace.refreshed(matches = false, nextSeconds = 0))
+        // The download holds other servers than the panel announced at the same counter.
+        assertEquals(0, pace.refresh(disagreeing))
+        assertNull(pace.refresh(disagreeing))
     }
 
     @Test
     fun aMatchOrAQuietAnswerBreaksTheRow() {
         val pace = MikanChangesPace()
-        pace.changed()
-        assertNotNull(pace.refreshed(matches = false, nextSeconds = 0))
-        pace.changed()
-        assertNotNull(pace.refreshed(matches = true, nextSeconds = 0))
-        pace.changed()
-        assertNotNull(pace.refreshed(matches = false, nextSeconds = 0))
+        assertNotNull(pace.refresh(disagreeing))
+        assertNotNull(pace.refresh(announced))
+        assertNotNull(pace.refresh(disagreeing))
         pace.unchanged(0, quiet, downloaded)
-        pace.changed()
-        assertNotNull(pace.refreshed(matches = false, nextSeconds = 0))
+        assertNotNull(pace.refresh(disagreeing))
+    }
+
+    @Test
+    fun aCounterMovedByAnotherEditIsNoMiss() {
+        val pace = MikanChangesPace()
+        // An edit elsewhere on the panel moved its counter before the download: the same servers.
+        repeat(5) { assertNotNull(pace.refresh("12.1111111111111111")) }
+    }
+
+    @Test
+    fun serversThatMovedAgainBeforeTheDownloadAreNoMiss() {
+        val pace = MikanChangesPace()
+        // Edits of these servers in a row: each download is newer than the change it answers.
+        assertNotNull(pace.refresh("12.2222222222222222"))
+        assertNotNull(pace.refresh("14.4444444444444444", before = "12.2222222222222222", announced = "13.3333333333333333"))
+        assertNotNull(pace.refresh("16.6666666666666666", before = "14.4444444444444444", announced = "15.5555555555555555"))
+    }
+
+    @Test
+    fun aNewerDownloadThatKeptTheOldServersMisses() {
+        val pace = MikanChangesPace()
+        // The panel keeps announcing servers its download never brings, while its counter moves.
+        assertNotNull(pace.refresh("12.0f9e8d7c6b5a4932"))
+        assertNull(pace.refresh("14.0f9e8d7c6b5a4932", before = "12.0f9e8d7c6b5a4932", announced = "13.1111111111111111"))
+    }
+
+    @Test
+    fun anOlderDownloadOfOtherServersMisses() {
+        val pace = MikanChangesPace()
+        // A saved profile an edge served: older than the change, and other servers.
+        assertNotNull(pace.refresh("9.3333333333333333"))
+        assertNull(pace.refresh("9.3333333333333333"))
+    }
+
+    @Test
+    fun aDownloadWithoutTheVersionMisses() {
+        val pace = MikanChangesPace()
+        assertNotNull(pace.refresh(null))
+        assertNull(pace.refresh(null))
+    }
+
+    @Test
+    fun aVersionOfAnotherFormIsComparedAsItIs() {
+        val pace = MikanChangesPace()
+        assertNotNull(pace.refresh("v2:abc", announced = "v2:abc"))
+        assertNotNull(pace.refresh("v2:abd", announced = "v2:abc"))
+        assertNull(pace.refresh("12.1111111111111111", announced = "v2:abc"))
+    }
+
+    @Test
+    fun aVersionIsReadAsThePanelWritesIt() {
+        assertEquals(MikanChangesVersion(1043, "0f9e8d7c6b5a4932"), MikanChangesVersion.parse("1043.0f9e8d7c6b5a4932"))
+        assertEquals(MikanChangesVersion(0, "0f9e8d7c6b5a4932"), MikanChangesVersion.parse("0.0f9e8d7c6b5a4932"))
+        for (raw in listOf(null, "", "01.0f9e8d7c6b5a4932", "-1.0f9e8d7c6b5a4932", "1043.0F9E8D7C6B5A4932", "1043.0f9e", "1043")) {
+            assertNull(MikanChangesVersion.parse(raw), raw)
+        }
     }
 
     @Test

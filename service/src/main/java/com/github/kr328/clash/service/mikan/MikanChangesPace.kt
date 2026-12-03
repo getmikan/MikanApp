@@ -56,14 +56,33 @@ internal class MikanChangesPace(private val random: Random = Random.Default) {
     }
 
     /**
-     * After the refresh of a change: [matches] when the profile now carries the version the panel
-     * announced. The wait before the next call, or null when two refreshes in a row missed it:
-     * the loop stops for this profile until it changes or the VPN reconnects.
+     * After the refresh of a change the panel [announced]: [held] is the profile's X-Mikan-Conn
+     * now, [before] the one it held when the panel was asked. The wait before the next call, or
+     * null when two refreshes in a row missed what the panel announced: the loop stops for this
+     * profile until it changes or the VPN reconnects.
      */
-    fun refreshed(matches: Boolean, nextSeconds: Long): Long? {
-        mismatches = if (matches) 0 else mismatches + 1
+    fun refreshed(announced: String, before: String?, held: String?, nextSeconds: Long): Long? {
+        mismatches = if (brought(announced, before, held)) 0 else mismatches + 1
         if (mismatches >= MISMATCHES_TO_STOP) return null
         return nextSeconds.coerceAtLeast(0) * 1000
+    }
+
+    /**
+     * Whether the download brought what the panel announced: the same servers, whatever the
+     * counters (an edit anywhere on the panel moves its counter), or newer servers still (a later
+     * counter, with servers other than [before]: they moved again before the download, and the
+     * next call asks against them). A miss is a download without the header, one that is not
+     * newer and holds other servers, or one that kept the old servers while the panel announced
+     * others: the panel's answer and its download disagree, and asking on would refetch forever.
+     */
+    private fun brought(announced: String, before: String?, held: String?): Boolean {
+        if (held == null) return false
+        val want = MikanChangesVersion.parse(announced)
+        val got = MikanChangesVersion.parse(held)
+        // A form the app does not read is compared as it is.
+        if (want == null || got == null) return held == announced
+        if (got.fingerprint == want.fingerprint) return true
+        return got.counter > want.counter && got.fingerprint != MikanChangesVersion.parse(before)?.fingerprint
     }
 
     /** A 429: the wait the panel asked for (at most [LATER_MAX_SECONDS]), or [LATER_DEFAULT_SECONDS]. */

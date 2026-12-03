@@ -88,7 +88,7 @@ class MikanChangesModule(service: Service) : Module<Unit>(service) {
         val result = race(target.key) { target.api.changes(since, MikanLimits.CHANGES_WAIT_SECONDS) } ?: return
         val next = when (result) {
             is MikanResult.Ok -> if (result.value.changed) {
-                onChanged(target, result.value)
+                onChanged(target, result.value, downloaded)
             } else {
                 pace.unchanged(result.value.nextSeconds, result.value.version, downloaded)
             }
@@ -101,8 +101,11 @@ class MikanChangesModule(service: Service) : Module<Unit>(service) {
         askAt = maxOf(SystemClock.elapsedRealtime() + next, startedAt + MIN_CALL_GAP_MILLIS)
     }
 
-    /** The servers moved: the subscription is downloaded again; the wait before the next call. */
-    private suspend fun onChanged(target: MikanRefreshTarget, changes: MikanChanges): Long {
+    /**
+     * The servers moved since [downloaded], the version the call was asked against: the
+     * subscription is downloaded again; the wait before the next call.
+     */
+    private suspend fun onChanged(target: MikanRefreshTarget, changes: MikanChanges, downloaded: String?): Long {
         pace.changed()
         // A refresh just ran (two moves in a row): download once its gap is over, not never.
         val gap = MikanRefresh.waitMillis(target.uuid)
@@ -110,7 +113,7 @@ class MikanChangesModule(service: Service) : Module<Unit>(service) {
         // Automatic updates turned off meanwhile: the loop idles, nothing missed the version.
         if (!MikanRefresh.refresh(service, target.uuid, "changes") && !store.subscriptionAutoUpdate) return 0
         val held = MikanPanel.read(target.dir)?.connVersion
-        val next = pace.refreshed(held == changes.version, changes.nextSeconds)
+        val next = pace.refreshed(changes.version, downloaded, held, changes.nextSeconds)
         if (next != null) return next
         stopped = target.key.copy(connVersion = held)
         Log.w("mikan: the downloaded profile keeps missing the panel's version, connection changes stop for it")
