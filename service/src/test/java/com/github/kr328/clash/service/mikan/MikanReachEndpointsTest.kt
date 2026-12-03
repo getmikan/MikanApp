@@ -69,4 +69,28 @@ class MikanReachEndpointsTest {
         )
         assertEquals(mapOf("A" to Endpoint("a.example.com", 443, null)), MikanReachEndpoints.of(proxies))
     }
+
+    @Test
+    fun aProxyTheRunningConfigDialsThroughAChainHasNoEndpoint() {
+        val subscription = listOf(
+            proxy("""{"name":"🇳🇱 NL (main)","type":"trojan","server":"nl.example.com","port":443,"sni":"nl.example.com"}"""),
+            proxy("""{"name":"DE","type":"ss","server":"de.example.com","port":8388}"""),
+            proxy("""{"name":"FI","type":"ss","server":"fi.example.com","port":8388}"""),
+        )
+        // The user's proxy chain dials NL through their own relay; DE's dialer is blank.
+        val running = listOf(
+            proxy("""{"name":"🇳🇱 NL (main)","type":"trojan","server":"nl.example.com","port":443,"dialer-proxy":"My relay"}"""),
+            proxy("""{"name":"DE","type":"ss","server":"de.example.com","port":8388,"dialer-proxy":" "}"""),
+            proxy("""{"name":"FI","type":"ss","server":"fi.example.com","port":8388}"""),
+            proxy("""{"name":"My relay","type":"socks5","server":"relay.example.net","port":1080}"""),
+        )
+        assertEquals(
+            mapOf("DE" to Endpoint("de.example.com", 8388, null), "FI" to Endpoint("fi.example.com", 8388, null)),
+            MikanReachEndpoints.of(subscription, running),
+        )
+        // With no config of its own, the subscription's own dialer-proxy counts alike.
+        val chainedBySubscription = subscription +
+            proxy("""{"name":"RU via NL","type":"ss","server":"ru.example.com","port":8388,"dialer-proxy":"🇳🇱 NL (main)"}""")
+        assertEquals(listOf("🇳🇱 NL (main)", "DE", "FI"), MikanReachEndpoints.of(chainedBySubscription).keys.toList())
+    }
 }

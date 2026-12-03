@@ -26,7 +26,7 @@ internal object MikanReachBatch {
 
     /**
      * [results] by proxy name, [endpoints] of the subscription by name; [since] drops results
-     * older than the subscription's file (they were checked against servers it no longer lists).
+     * older than the profile's files (they were checked against servers or chains it no longer has).
      * The oldest results stay for a later report when all of them would not fit in the body.
      * null when nothing is left to send.
      */

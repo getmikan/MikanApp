@@ -35,8 +35,19 @@ import java.util.UUID
 class MikanReachModule(service: Service) : Module<Unit>(service) {
     private enum class Wake { Test, Due, Other }
 
-    /** The subscription's endpoints, as of [modified] (wall clock) of [file]. */
-    private class Endpoints(val file: File, val modified: Long, val byName: Map<String, Endpoint>)
+    /**
+     * The subscription's endpoints, as of [modified] (wall clock) of [file], the subscription, and
+     * [runningModified] of the config the engine runs, which says what is dialed through a chain.
+     */
+    private class Endpoints(
+        val file: File,
+        val modified: Long,
+        val runningModified: Long,
+        val byName: Map<String, Endpoint>,
+    ) {
+        /** A result checked before either file was written may be of servers or chains gone since. */
+        val since: Long get() = maxOf(modified, runningModified)
+    }
 
     private val store = ServiceStore(service)
     private val network = MikanNetworkReader(service)
@@ -167,13 +178,13 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
         val endpoints = endpointsOf(target)
         val now = System.currentTimeMillis()
         MikanReach.results.retain { proxy, entry ->
-            proxy in endpoints.byName && MikanReachBatch.isFresh(entry, now, endpoints.modified)
+            proxy in endpoints.byName && MikanReachBatch.isFresh(entry, now, endpoints.since)
         }
         val results = MikanReach.results.snapshot()
         if (results.isEmpty()) return
         // Read before the batch is made: the network takes its part of the body's bound.
         val deviceNetwork = withContext(Dispatchers.IO) { network.read() }
-        val batch = MikanReachBatch.build(results, endpoints.byName, deviceNetwork, now, endpoints.modified) ?: return
+        val batch = MikanReachBatch.build(results, endpoints.byName, deviceNetwork, now, endpoints.since) ?: return
         answer(target, pace, batch, target.api.reach(batch.report))
     }
 
@@ -213,22 +224,29 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
 
     private suspend fun endpointsOf(target: MikanRefreshTarget): Endpoints = withContext(Dispatchers.IO) {
         val file = ProfileComposer.subscriptionFile(target.dir)
+        val config = File(target.dir, ProfileComposer.CONFIG_FILE)
         val modified = file.lastModified()
-        endpoints?.takeIf { it.file == file && it.modified == modified }?.let { return@withContext it }
+        val runningModified = config.lastModified()
+        endpoints?.takeIf { it.file == file && it.modified == modified && it.runningModified == runningModified }
+            ?.let { return@withContext it }
         val byName = try {
-            MikanReachEndpoints.of(Clash.parseProfileSnapshotFromYaml(file.readText()).proxies)
+            val subscription = proxiesOf(file)
+            MikanReachEndpoints.of(subscription, if (config == file) subscription else proxiesOf(config))
         } catch (e: IOException) {
-            Log.w("mikan: the subscription is not readable for reach reports (${e.javaClass.simpleName})")
+            Log.w("mikan: the profile is not readable for reach reports (${e.javaClass.simpleName})")
             emptyMap()
         } catch (e: ClashException) {
-            Log.w("mikan: the engine did not read the subscription for reach reports")
+            Log.w("mikan: the engine did not read the profile for reach reports")
             emptyMap()
         } catch (e: SerializationException) {
-            Log.w("mikan: the engine's snapshot of the subscription is not readable (${e.javaClass.simpleName})")
+            Log.w("mikan: the engine's snapshot of the profile is not readable (${e.javaClass.simpleName})")
             emptyMap()
         }
-        Endpoints(file, modified, byName).also { endpoints = it }
+        Endpoints(file, modified, runningModified, byName).also { endpoints = it }
     }
+
+    /** The proxies of [file] as the engine reads them, read-only: no YAML is parsed here. */
+    private fun proxiesOf(file: File) = Clash.parseProfileSnapshotFromYaml(file.readText()).proxies
 
     /** A test that finished, the next read or batch being due, or anything else that may change the target. */
     private suspend fun awaitWake(timeoutMillis: Long): Wake {

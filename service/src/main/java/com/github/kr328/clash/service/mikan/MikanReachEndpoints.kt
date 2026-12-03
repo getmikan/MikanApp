@@ -18,12 +18,20 @@ internal object MikanReachEndpoints {
     /** Types that always speak TLS (or QUIC with TLS) without a `tls: true` of their own. */
     private val tlsTypes = setOf("trojan", "hysteria", "hysteria2", "tuic", "anytls")
 
-    /** Each named proxy with a server and a port; the first of a name wins. */
-    fun of(proxies: List<JsonObject>): Map<String, Endpoint> {
+    private const val DIALER_PROXY = "dialer-proxy"
+
+    /**
+     * Each named proxy of [proxies] with a server and a port; the first of a name wins. A proxy
+     * that [running], the proxies of the config the engine runs, dials through another one
+     * (`dialer-proxy`: the user's proxy chain, a script, the subscription's own) has none: its
+     * checks measure the chain, not whether this network reaches the panel's server.
+     */
+    fun of(proxies: List<JsonObject>, running: List<JsonObject> = proxies): Map<String, Endpoint> {
+        val chained = running.filter { it.text(DIALER_PROXY) != null }.mapNotNullTo(HashSet()) { it.text("name") }
         val out = LinkedHashMap<String, Endpoint>()
         for (proxy in proxies) {
             val name = proxy.text("name") ?: continue
-            if (name in out) continue
+            if (name in out || name in chained) continue
             endpointOf(proxy)?.let { out[name] = it }
         }
         return out
