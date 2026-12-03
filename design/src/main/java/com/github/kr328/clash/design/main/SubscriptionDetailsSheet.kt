@@ -25,6 +25,8 @@ internal class SubscriptionDetailsSheet(
     private val clickGuard: ClickGuard<Pair<UUID, Int>>,
     private val profiles: () -> List<Profile>,
     private val isLoadingServers: (UUID) -> Boolean,
+    /** The profile is a mikan panel's subscription (#303): the sheet offers its account. */
+    private val isMikanPanel: (UUID) -> Boolean,
     private val onOpened: (Profile) -> Unit,
     private val onDismissed: (UUID) -> Unit,
     private val onMenu: (Profile, View) -> Unit,
@@ -32,6 +34,7 @@ internal class SubscriptionDetailsSheet(
     private val onEdit: (Profile) -> Unit,
     private val onPickServer: (Profile) -> Unit,
     private val onUpdate: (Profile) -> Unit,
+    private val onAccount: (Profile) -> Unit,
 ) {
     private var detailsDialog: AppBottomSheetDialog? = null
     private var detailsBinding: BottomSheetSubscriptionBinding? = null
@@ -129,6 +132,16 @@ internal class SubscriptionDetailsSheet(
         sheet.detailUpdateStatus.visibility = if (failed) View.VISIBLE else View.GONE
         sheet.detailUpdateStatus.setText(R.string.subscription_update_error)
         sheet.detailUpdateStatus.setTextColor(context.resolveThemedColor(androidx.appcompat.R.attr.colorError))
+        bindAccount(sheet, profile)
+    }
+
+    /** The account of a downloaded subscription of a mikan panel: balance, term, devices, renewal. */
+    private fun bindAccount(sheet: BottomSheetSubscriptionBinding, profile: Profile) {
+        val account = profile.imported && profile.type == Profile.Type.Url && isMikanPanel(profile.uuid)
+        sheet.detailAccountSection.visibility = if (account) View.VISIBLE else View.GONE
+        sheet.detailAccount.setOnClickListener {
+            if (clickGuard.accept(profile.uuid to it.id)) onAccount(profile)
+        }
     }
 
     /** The subscription's server groups with traffic of their own (a mikan panel's), and when it starts over. */

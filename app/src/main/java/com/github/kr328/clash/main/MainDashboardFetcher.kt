@@ -10,6 +10,8 @@ import com.github.kr328.clash.core.util.trafficDownload
 import com.github.kr328.clash.core.util.trafficUpload
 import com.github.kr328.clash.design.MainDesign
 import com.github.kr328.clash.remote.Remote
+import com.github.kr328.clash.service.mikan.MikanEndpoint
+import com.github.kr328.clash.service.mikan.MikanPanel
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.util.ProfileServerGroups
 import com.github.kr328.clash.service.util.importedDir
@@ -41,12 +43,21 @@ internal class MainDashboardFetcher(
 
     private var lastForwardedTrafficTotal: Long = Long.MIN_VALUE
 
+    private fun downloadedSubscriptions(profiles: List<Profile>): Sequence<Profile> =
+        profiles.asSequence().filter { it.imported && it.type == Profile.Type.Url }
+
     /** The server groups of each downloaded subscription (a mikan panel's), from its last download. */
     private fun serverGroupsOf(profiles: List<Profile>): Map<UUID, ProfileServerGroups> =
-        profiles.asSequence()
-            .filter { it.imported && it.type == Profile.Type.Url }
+        downloadedSubscriptions(profiles)
             .mapNotNull { p -> ProfileServerGroups.read(activity.importedDir.resolve(p.uuid.toString()))?.let { p.uuid to it } }
             .toMap()
+
+    /** The downloaded subscriptions of a mikan panel with app endpoints: their sheet offers the account (#303). */
+    private fun mikanPanelsOf(profiles: List<Profile>): Set<UUID> =
+        downloadedSubscriptions(profiles)
+            .filter { p -> MikanEndpoint.of(p.source) != null && MikanPanel.read(activity.importedDir.resolve(p.uuid.toString())) != null }
+            .map { it.uuid }
+            .toSet()
 
     // When the user requests a stop, the service keeps reporting serviceRunning=true for a
     // second or two while it tears down. A dashboard refresh landing in that window would
@@ -141,7 +152,9 @@ internal class MainDashboardFetcher(
         val profiles = withProfile { queryAll() }
         setProfileName(active?.name ?: status.currentProfile)
         // Before the profiles: the Home card renders with them, groups and all.
-        setServerGroups(withContext(Dispatchers.IO) { serverGroupsOf(profiles) })
+        val (serverGroups, mikanPanels) = withContext(Dispatchers.IO) { serverGroupsOf(profiles) to mikanPanelsOf(profiles) }
+        setServerGroups(serverGroups)
+        setMikanPanels(mikanPanels)
         patchProfiles(profiles)
         if (currentTab == MainDesign.MainTab.Routing) requests.trySend(MainDesign.Request.RefreshRouting)
         applyActiveBrand()

@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A problem report to a mikan panel (mikan #303 item 4): the subscriber's words and, unless the
+  switch is turned off, the app's recent logs, which the user can read before sending.
+-->
+<layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <data>
+        <variable
+            name="self"
+            type="com.github.kr328.clash.design.MikanReportDesign" />
+    </data>
+
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_home_canvas"
+        android:paddingStart="@{self.surface.insets.start}"
+        android:paddingEnd="@{self.surface.insets.end}">
+        <com.github.kr328.clash.design.view.ExpressiveBackdropView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:focusable="false"
+            android:clickable="false" />
+
+        <!-- The bottom padding follows the keyboard as well (MikanReportDesign). -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/report_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:marginTopPx="@{self.surface.insets.top}"
+            android:clipToPadding="false">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/main_padding_horizontal"
+                android:paddingTop="12dp"
+                android:paddingBottom="24dp">
+
+                <include
+                    android:id="@+id/header"
+                    layout="@layout/include_screen_header" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/report_text_layout"
+                    style="@style/AppTextInputLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/mikan_report_hint"
+                    app:counterEnabled="true"
+                    app:counterMaxLength="4000">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/report_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="top|start"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:maxLength="4000"
+                        android:minLines="5" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/AppCard.Filled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+                    app:cardCornerRadius="24dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/report_logs_switch"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:minHeight="48dp"
+                            android:text="@string/mikan_report_logs"
+                            android:textAppearance="@style/TextAppearance.App.BodyLarge" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/mikan_report_logs_note"
+                            android:textAppearance="@style/TextAppearance.App.BodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/report_logs_show"
+                            style="@style/AppButton.Text"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:minHeight="48dp"
+                            android:onClick="@{() -> self.requestShowLogs()}"
+                            android:stateListAnimator="@animator/focus_scale"
+                            android:text="@string/mikan_report_logs_show"
+                            app:icon="@drawable/ic_outline_article"
+                            app:iconGravity="textStart" />
+
+                        <!-- Exactly what is sent: read-only, monospace, scrolled on its own. -->
+                        <androidx.core.widget.NestedScrollView
+                            android:id="@+id/report_logs_scroll"
+                            android:layout_width="match_parent"
+                            android:layout_height="320dp"
+                            android:layout_marginTop="8dp"
+                            android:background="?attr/colorSurfaceContainerHigh"
+                            android:padding="8dp"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:id="@+id/report_logs"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:textAppearance="@style/TextAppearance.App.BodySmall"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="11sp" />
+                        </androidx.core.widget.NestedScrollView>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/report_send"
+                    style="@style/AppButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:fontFamily="@font/manrope_semibold"
+                    android:minHeight="52dp"
+                    android:onClick="@{() -> self.requestSend()}"
+                    android:stateListAnimator="@animator/focus_scale"
+                    android:text="@string/mikan_report_send"
+                    android:textColor="@color/mikan_action_foreground"
+                    app:backgroundTint="@color/mikan_action_background"
+                    app:cornerRadius="24dp"
+                    app:fontFamily="@font/manrope_semibold" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
+</layout>
