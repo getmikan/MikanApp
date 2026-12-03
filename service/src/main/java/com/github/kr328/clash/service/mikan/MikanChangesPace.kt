@@ -3,11 +3,11 @@ package com.github.kr328.clash.service.mikan
 import kotlin.random.Random
 
 /**
- * When the changes loop asks the panel again, and what it does in between (contract 4.1):
- * the panel's `next`, its Retry-After, a backoff of 30 s doubling to 15 min with a jitter of
- * ±10 % on errors, a refresh through the native download when the panel stays unreachable, and a
- * stop after refreshes that keep missing the version the panel announced. Times are the caller's
- * monotonic clock, in ms. Not thread-safe: one loop.
+ * When the changes loop asks the panel again, what it asks with, and what it does in between
+ * (contract 4.1): the panel's `next`, its Retry-After, a backoff of 30 s doubling to 15 min with a
+ * jitter of ±10 % on errors, a refresh through the native download when the panel stays
+ * unreachable, and a stop after refreshes that keep missing the version the panel announced.
+ * Times are the caller's monotonic clock, in ms. Not thread-safe: one loop.
  */
 internal class MikanChangesPace(private val random: Random = Random.Default) {
     /** What to do after a call that got no usable answer. */
@@ -22,16 +22,38 @@ internal class MikanChangesPace(private val random: Random = Random.Default) {
     private var unreachableRefreshAt: Long? = null
     private var mismatches = 0
 
-    /** `changed: false`: the wait before the next call. */
-    fun unchanged(nextSeconds: Long): Long {
+    /** The version of the last quiet answer, and the download's version it was asked against. */
+    private data class Quiet(val version: String, val against: String?)
+
+    private var quiet: Quiet? = null
+
+    /**
+     * The next call's `since`: the version of the last quiet answer while the profile still holds
+     * the download it was asked against ([downloaded], its X-Mikan-Conn), else that download's.
+     * The panel answers its own current version at once; an older one, after its counter moved
+     * for servers of other subscriptions, makes it build this profile again on every call
+     * (mikan #303 §2.3).
+     */
+    fun since(downloaded: String?): String? = quiet?.takeIf { it.against == downloaded }?.version ?: downloaded
+
+    /**
+     * `changed: false` to a call asked against the download [downloaded]: the panel's [version]
+     * stands for the same servers. The wait before the next call.
+     */
+    fun unchanged(nextSeconds: Long, version: String, downloaded: String?): Long {
         answered()
+        quiet = Quiet(version, downloaded)
         // Only refreshes in a row that miss the version can storm; one between quiet answers cannot.
         mismatches = 0
         return nextSeconds.coerceAtLeast(0) * 1000
     }
 
     /** `changed: true`: the loop refreshes the subscription, then tells [refreshed]. */
-    fun changed() = answered()
+    fun changed() {
+        answered()
+        // The refresh brings the new version with the download; until then the old one stands.
+        quiet = null
+    }
 
     /**
      * After the refresh of a change: [matches] when the profile now carries the version the panel

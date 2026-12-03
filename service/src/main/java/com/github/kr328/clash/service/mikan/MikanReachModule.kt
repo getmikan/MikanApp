@@ -170,9 +170,11 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
             proxy in endpoints.byName && MikanReachBatch.isFresh(entry, now, endpoints.modified)
         }
         val results = MikanReach.results.snapshot()
-        val batch = MikanReachBatch.build(results, endpoints.byName, null, now, endpoints.modified) ?: return
-        val report = batch.report.copy(network = withContext(Dispatchers.IO) { network.read() })
-        answer(target, pace, batch, target.api.reach(report))
+        if (results.isEmpty()) return
+        // Read before the batch is made: the network takes its part of the body's bound.
+        val deviceNetwork = withContext(Dispatchers.IO) { network.read() }
+        val batch = MikanReachBatch.build(results, endpoints.byName, deviceNetwork, now, endpoints.modified) ?: return
+        answer(target, pace, batch, target.api.reach(batch.report))
     }
 
     private suspend fun answer(

@@ -1556,7 +1556,7 @@
     <string name="subscription_in_app_messages_summary">Сообщения, когда обновление по расписанию завершилось при открытом приложении. Об обновлениях, которые вы запустили сами, приложение сообщает всегда.</string>
     <!-- mikan panel: reach reports (#304) -->
     <string name="mikan_reach_reports_title">Сообщать о доступности серверов</string>
-    <string name="mikan_reach_reports_summary">После проверки задержки панель mikan узнаёт, какие её серверы ответили, а также оператора и страну вашей сети. Адресов в отчёте нет.</string>
+    <string name="mikan_reach_reports_summary">После проверки задержки или неудачного подключения панель mikan узнаёт, какие её серверы ответили, а также оператора и страну вашей сети. Ваших адресов в отчёте нет.</string>
     <string name="companion_tv_steps">На телефоне откройте Mikan и нажмите + → %1$s → %2$s, затем наведите камеру на этот код.</string>
     <string name="companion_tv_qr_off">Включите удалённое управление, чтобы показать код сопряжения</string>
     <string name="companion_tv_qr_starting">Запуск удалённого управления…</string>

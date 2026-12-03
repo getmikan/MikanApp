@@ -46,6 +46,33 @@ class MikanReachBatchTest {
     }
 
     @Test
+    fun theBodyStaysWithinWhatThePanelReads() {
+        val results = MikanReachResults()
+        // 256 long names and addresses weigh about 120 KiB: past the panel's 64 KiB.
+        val names = (0 until 256).map { "🇳🇱 ".repeat(20) + "server $it" }
+        names.forEachIndexed { i, name -> results.record(name, Entry(MikanOutcome.Timeout, null, now - 256 + i)) }
+        val all = names.associateWith { Endpoint("${"x".repeat(180)}.example.com", 443, "www.example.com") }
+        val batch = MikanReachBatch.build(results.snapshot(), all, network, now)!!
+        val sent = batch.report.results
+        assertTrue(MikanReachBatch.bodyBytes(batch.report) <= MikanReachBatch.MAX_BODY_BYTES)
+        assertTrue(sent.size in 1 until names.size)
+        assertEquals(names.last(), sent.first().proxy)
+        assertEquals(sent.map { it.proxy }.toSet(), batch.sent.keys)
+        // Only the fewest oldest went: one more would not fit.
+        val next = names[names.size - 1 - sent.size]
+        val more = batch.report.copy(results = sent + sent.last().copy(proxy = next))
+        assertTrue(MikanReachBatch.bodyBytes(more) > MikanReachBatch.MAX_BODY_BYTES)
+    }
+
+    @Test
+    fun aNameLongerThanThePanelReadsStaysOut() {
+        val long = "n".repeat(257)
+        val results = mapOf(long to Entry(MikanOutcome.Ok, 90, now), "short" to Entry(MikanOutcome.Ok, 90, now))
+        val sent = MikanReachBatch.build(results, endpoints(long, "short"), null, now)!!.report.results
+        assertEquals(listOf("short"), sent.map { it.proxy })
+    }
+
+    @Test
     fun theStoreKeepsAtMost512Names() {
         val results = MikanReachResults()
         repeat(600) { results.record("p$it", Entry(MikanOutcome.Ok, 1, now + it)) }

@@ -11,6 +11,10 @@ import kotlin.test.assertTrue
 class MikanChangesPaceTest {
     private val minute = 60_000L
 
+    /** X-Mikan-Conn of the profile's download, and a later version of the same servers. */
+    private val downloaded = "10.0f9e8d7c6b5a4932"
+    private val quiet = "12.0f9e8d7c6b5a4932"
+
     private fun assertAround(expected: Long, actual: Long) {
         val low = (expected * 0.9).toLong()
         val high = (expected * 1.1).toLong()
@@ -20,10 +24,25 @@ class MikanChangesPaceTest {
     @Test
     fun theNextOfTheAnswer() {
         val pace = MikanChangesPace()
-        assertEquals(0, pace.unchanged(0))
-        assertEquals(30_000, pace.unchanged(30))
+        assertEquals(0, pace.unchanged(0, quiet, downloaded))
+        assertEquals(30_000, pace.unchanged(30, quiet, downloaded))
         pace.changed()
         assertEquals(0, pace.refreshed(matches = true, nextSeconds = 0))
+    }
+
+    @Test
+    fun aQuietAnswersVersionIsTheNextSinceForTheSameDownload() {
+        val pace = MikanChangesPace()
+        assertEquals(downloaded, pace.since(downloaded))
+        assertNull(pace.since(null))
+        // The panel's counter moved, the servers did not: its own version is answered at once.
+        pace.unchanged(0, quiet, downloaded)
+        assertEquals(quiet, pace.since(downloaded))
+        // Another download stands for itself.
+        assertEquals("13.1111111111111111", pace.since("13.1111111111111111"))
+        // A change is never held: the refresh brings its version with the download.
+        pace.changed()
+        assertEquals(downloaded, pace.since(downloaded))
     }
 
     @Test
@@ -40,7 +59,7 @@ class MikanChangesPaceTest {
     fun anAnswerResetsTheBackoff() {
         val pace = MikanChangesPace(Random(1))
         repeat(4) { pace.failed(it * minute) }
-        pace.unchanged(30)
+        pace.unchanged(30, quiet, downloaded)
         assertAround(30_000, pace.failed(10 * minute).waitMillis)
         repeat(3) { pace.refused() }
         pace.changed()
@@ -65,7 +84,7 @@ class MikanChangesPaceTest {
         assertNotNull(pace.refreshed(matches = true, nextSeconds = 0))
         pace.changed()
         assertNotNull(pace.refreshed(matches = false, nextSeconds = 0))
-        pace.unchanged(0)
+        pace.unchanged(0, quiet, downloaded)
         pace.changed()
         assertNotNull(pace.refreshed(matches = false, nextSeconds = 0))
     }
@@ -90,7 +109,7 @@ class MikanChangesPaceTest {
         pace.refused()
         assertFalse(pace.failed(2 * minute).refresh)
         assertFalse(pace.failed(3 * minute).refresh)
-        pace.unchanged(0)
+        pace.unchanged(0, quiet, downloaded)
         assertFalse(pace.failed(4 * minute).refresh)
         assertFalse(pace.failed(5 * minute).refresh)
         assertTrue(pace.failed(6 * minute).refresh)

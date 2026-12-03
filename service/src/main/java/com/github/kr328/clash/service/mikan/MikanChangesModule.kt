@@ -83,13 +83,14 @@ class MikanChangesModule(service: Service) : Module<Unit>(service) {
         val wait = askAt - SystemClock.elapsedRealtime()
         if (wait > 0 && race(target.key) { delay(wait) } == null) return
         val startedAt = SystemClock.elapsedRealtime()
-        val since = target.panel.connVersion
+        val downloaded = target.panel.connVersion
+        val since = pace.since(downloaded)
         val result = race(target.key) { target.api.changes(since, MikanLimits.CHANGES_WAIT_SECONDS) } ?: return
         val next = when (result) {
             is MikanResult.Ok -> if (result.value.changed) {
                 onChanged(target, result.value)
             } else {
-                pace.unchanged(result.value.nextSeconds)
+                pace.unchanged(result.value.nextSeconds, result.value.version, downloaded)
             }
             is MikanResult.Missing -> 0L.also { missing = target.uuid }
             is MikanResult.Later -> pace.later(result.retryAfterSeconds)
