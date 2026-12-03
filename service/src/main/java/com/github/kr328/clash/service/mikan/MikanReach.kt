@@ -29,6 +29,14 @@ object MikanReach {
     private val paces = ConcurrentHashMap<UUID, MikanReachPace>()
 
     /**
+     * The profiles whose panel answered a report 404, by the `profile_at` of the download they
+     * held: no report of theirs until a new download or the app's restart (a reconnect is
+     * neither). The panel has no reports there: an older panel or mikan-sub, or the admin turned
+     * them off.
+     */
+    private val stops = ConcurrentHashMap<UUID, Long>()
+
+    /**
      * One proxy's result: [delayMs] when [error] is empty, else the core's error text. [testUrl]
      * is the one-shot target the user typed, blank for the profile's own health-check URL: only
      * the latter is a check of the server the panel can compare.
@@ -66,4 +74,18 @@ object MikanReach {
     }
 
     internal fun paceOf(uuid: UUID): MikanReachPace = paces.getOrPut(uuid) { MikanReachPace() }
+
+    /** The panel of profile [uuid] answered 404 to a report of its download of [profileAtSeconds]. */
+    internal fun stop(uuid: UUID, profileAtSeconds: Long) {
+        stops[uuid] = profileAtSeconds
+    }
+
+    /** Whether profile [uuid] sends no report while it holds the download of [profileAtSeconds]. */
+    internal fun stopped(uuid: UUID, profileAtSeconds: Long): Boolean {
+        val stoppedAt = stops[uuid] ?: return false
+        if (stoppedAt == profileAtSeconds) return true
+        // A new download: the panel may have reports now.
+        stops.remove(uuid, stoppedAt)
+        return false
+    }
 }

@@ -49,6 +49,24 @@ class MikanReachEndpointsTest {
                "cipher":"auto","tls":false,"servername":"ignored.example.com","network":"ws"}""",
         )
         assertEquals(Endpoint("203.0.113.7", 80, null), MikanReachEndpoints.endpointOf(vmess))
+        val quoted = proxy("""{"name":"v","type":"vmess","server":"203.0.113.7","port":80,"tls":"False","servername":"x.example.com"}""")
+        assertEquals(Endpoint("203.0.113.7", 80, null), MikanReachEndpoints.endpointOf(quoted))
+    }
+
+    @Test
+    fun everyTlsNameTheProfileGivesGoesAlong() {
+        // The panel writes sni wherever its server has a TLS name and skips a result without it:
+        // TrustTunnel and ShadowQUIC speak TLS with no tls: true of their own.
+        for (type in listOf("trusttunnel", "shadowquic", "tuic", "anytls", "hysteria2", "trojan")) {
+            val entry = proxy("""{"name":"x","type":"$type","server":"nl.example.com","port":443,"password":"p","sni":"www.example.com"}""")
+            assertEquals(Endpoint("nl.example.com", 443, "www.example.com"), MikanReachEndpoints.endpointOf(entry), type)
+        }
+        // A VLESS entry without the flag still names its TLS server.
+        val vless = proxy("""{"name":"x","type":"vless","server":"nl.example.com","port":443,"servername":"cdn.example.com"}""")
+        assertEquals(Endpoint("nl.example.com", 443, "cdn.example.com"), MikanReachEndpoints.endpointOf(vless))
+        // No name, none to send: a TLS proxy without one dials by its address.
+        val bare = proxy("""{"name":"x","type":"trusttunnel","server":"nl.example.com","port":443,"sni":" "}""")
+        assertEquals(Endpoint("nl.example.com", 443, null), MikanReachEndpoints.endpointOf(bare))
     }
 
     @Test

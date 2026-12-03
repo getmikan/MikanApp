@@ -99,22 +99,32 @@ class MikanWireTest {
 
     @Test
     fun reachIsWrittenAsThePanelReadsIt() {
+        // The panel's own example (device-reports, "Body"): mcc and mnc strings, port and ms whole
+        // numbers, profile_at in seconds.
         val body = MikanWire.reachBody(
             MikanReachReport(
-                network = MikanNetwork(mcc = "250", mnc = "01", operator = "MTS RUS", country = "RU"),
+                network = MikanNetwork(mcc = "250", mnc = "01", operator = "MTS RUS", country = "RU", region = "RU-MOW"),
+                profileAtSeconds = 1796290812,
                 results = listOf(
                     MikanReachResult("🇳🇱 VLESS XHTTP", "nl.example.com", 443, "www.example.com", MikanOutcome.Ok, 143),
-                    MikanReachResult("🇳🇱 Hysteria2", "nl.example.com", 443, null, MikanOutcome.Timeout, null),
+                    MikanReachResult("🇳🇱 Hysteria2", "nl.example.com", 443, "nl.example.com", MikanOutcome.Timeout, null),
                 ),
             ),
         )
         assertEquals(
-            """{"network":{"mcc":"250","mnc":"01","operator":"MTS RUS","country":"RU"},""" +
+            """{"network":{"mcc":"250","mnc":"01","operator":"MTS RUS","country":"RU","region":"RU-MOW"},""" +
+                """"profile_at":1796290812,""" +
                 """"results":[{"proxy":"🇳🇱 VLESS XHTTP","server":"nl.example.com","port":443,"sni":"www.example.com","result":"ok","ms":143},""" +
-                """{"proxy":"🇳🇱 Hysteria2","server":"nl.example.com","port":443,"result":"timeout"}]}""",
+                """{"proxy":"🇳🇱 Hysteria2","server":"nl.example.com","port":443,"sni":"nl.example.com","result":"timeout"}]}""",
             body,
         )
-        assertEquals("""{"results":[]}""", MikanWire.reachBody(MikanReachReport(null, emptyList())))
+        // Off a mobile network: no operator's codes, and a server without a TLS name has no sni.
+        assertEquals(
+            """{"network":{"country":"RU"},"profile_at":1796290812,"results":[{"proxy":"SS","server":"203.0.113.7","port":8388,"result":"reset"}]}""",
+            MikanWire.reachBody(
+                MikanReachReport(MikanNetwork(country = "RU"), 1796290812, listOf(MikanReachResult("SS", "203.0.113.7", 8388, null, MikanOutcome.Reset, null))),
+            ),
+        )
         assertEquals(
             MikanReachAnswer(accepted = 7, stale = 1, ignored = 2, counted = true, nextSeconds = 912),
             MikanWire.reachAnswer("""{"accepted":7,"stale":1,"ignored":2,"counted":true,"next":912}"""),

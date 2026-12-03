@@ -30,7 +30,10 @@ import java.util.UUID
  * Reach reports (mikan #304, contract 4.3 and 4.4): while the VPN runs, sends what [MikanReach]
  * gathered of the active profile's servers to its panel (`POST app/reach`), at the panel's pace.
  * A batch goes after a delay test, and when a read of the core's dial failures (at most every
- * 5 min with the screen on) found some. Only for a mikan panel's profile, with the switch on.
+ * 5 min with the screen on) found some. Only for a mikan panel's profile, with the switch on, and
+ * whose download kept the time the panel made it ([MikanPanel.profileAtSeconds]): every report
+ * carries it as `profile_at`, and with it only results checked against that profile
+ * ([MikanReachChecks]).
  */
 class MikanReachModule(service: Service) : Module<Unit>(service) {
     private enum class Wake { Test, Due, Other }
@@ -38,22 +41,19 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
     /**
      * The subscription's endpoints, as of [modified] (wall clock) of [file], the subscription, and
      * [runningModified] of the config the engine runs, which says what is dialed through a chain.
+     * [profileAt] is when the panel made that download (`profile_at`); null: not known.
      */
     private class Endpoints(
         val file: File,
         val modified: Long,
         val runningModified: Long,
+        val profileAt: Long?,
         val byName: Map<String, Endpoint>,
-    ) {
-        /** A result checked before either file was written may be of servers or chains gone since. */
-        val since: Long get() = maxOf(modified, runningModified)
-    }
+    )
 
     private val store = ServiceStore(service)
     private val network = MikanNetworkReader(service)
-
-    /** The profile whose panel answered 404: no report until it changes or the VPN reconnects. */
-    private var missing: UUID? = null
+    private val checks = MikanReachChecks()
 
     /** The profile results gather for. */
     private var current: UUID? = null
@@ -75,7 +75,8 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
 
     override suspend fun run() {
         val started = receiveBroadcast(capacity = Channel.CONFLATED) { addAction(Intents.ACTION_CLASH_STARTED) }
-        profiles = receiveBroadcast(capacity = Channel.CONFLATED) {
+        // Each of them: a load conflated away by the next change would leave its time unknown.
+        profiles = receiveBroadcast {
             addAction(Intents.ACTION_PROFILE_CHANGED)
             addAction(Intents.ACTION_PROFILE_LOADED)
         }
@@ -85,6 +86,8 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
         }
         // Report through the tunnel, not around it: start once the VPN is up.
         if (!StatusProvider.serviceReady) started.receive()
+        // The engine runs the profile it loaded before the VPN came up.
+        checks.loaded(System.currentTimeMillis())
         interactive = service.getSystemService<PowerManager>()?.isInteractive ?: true
         MikanReach.tests.tryReceive() // a test of an earlier session
         try {
@@ -101,17 +104,19 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
     private suspend fun eligible(): MikanRefreshTarget? {
         if (!store.mikanReachReports) return null
         val target = MikanRefreshTarget.active(service, store) ?: return null
-        if (missing != null && missing != target.uuid) missing = null
-        return target.takeIf { missing == null }
+        // A download from before the app kept its time: the panel takes no report without it.
+        val profileAt = target.panel.profileAtSeconds ?: return null
+        return target.takeUnless { MikanReach.stopped(it.uuid, profileAt) }
     }
 
-    /** Results gather for [uuid] (null: none); a new profile starts with its own log lines. */
-    private fun listenFor(uuid: UUID?) {
+    /** Results gather for [uuid] (null: none); a new profile starts with its own log lines and network. */
+    private suspend fun listenFor(uuid: UUID?) {
         if (uuid != current) {
             current = uuid
             readSince = System.currentTimeMillis()
             readAt = SystemClock.elapsedRealtime()
             sendAt = null
+            if (uuid != null) checks.start(readNetwork(), readSince)
         }
         MikanReach.listen(uuid)
     }
@@ -122,8 +127,11 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
         val sendIn = sendAt?.let { maxOf(it, pace.nextAllowedAt) - now } ?: Long.MAX_VALUE
         val readIn = nextReadAt(pace)?.let { it - now } ?: Long.MAX_VALUE
         when (awaitWake(minOf(readIn, sendIn))) {
-            // Tests of several groups in a row go in one report.
-            Wake.Test -> if (sendAt == null) sendAt = now + SETTLE_MILLIS
+            Wake.Test -> {
+                checks.afterTest(readNetwork(), System.currentTimeMillis())
+                // Tests of several groups in a row go in one report: settle from this one's end.
+                if (sendAt == null) sendAt = SystemClock.elapsedRealtime() + SETTLE_MILLIS
+            }
             Wake.Due -> due(target, pace)
             Wake.Other -> Unit
         }
@@ -153,6 +161,7 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
     private suspend fun readFailures(target: MikanRefreshTarget): Boolean {
         readAt = SystemClock.elapsedRealtime()
         val now = System.currentTimeMillis()
+        checks.beforeLog(readNetwork(), now)
         val since = maxOf(readSince, now - MikanReachBatch.MAX_AGE_MILLIS)
         readSince = now
         val subscription = endpointsOf(target).byName.keys
@@ -176,15 +185,17 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
         }
         if (SystemClock.elapsedRealtime() - readAt > RECENT_READ_MILLIS) readFailures(target)
         val endpoints = endpointsOf(target)
+        val profileAt = endpoints.profileAt ?: return
+        // null: the engine has not loaded the download held now; what gathered was checked against
+        // an older one, and is dropped once it has.
+        val since = checks.since(endpoints.modified, endpoints.runningModified) ?: return
         val now = System.currentTimeMillis()
         MikanReach.results.retain { proxy, entry ->
-            proxy in endpoints.byName && MikanReachBatch.isFresh(entry, now, endpoints.since)
+            proxy in endpoints.byName && MikanReachBatch.isFresh(entry, now, since)
         }
         val results = MikanReach.results.snapshot()
         if (results.isEmpty()) return
-        // Read before the batch is made: the network takes its part of the body's bound.
-        val deviceNetwork = withContext(Dispatchers.IO) { network.read() }
-        val batch = MikanReachBatch.build(results, endpoints.byName, deviceNetwork, now, endpoints.since) ?: return
+        val batch = MikanReachBatch.build(results, endpoints.byName, checks.network, profileAt, now, since) ?: return
         answer(target, pace, batch, target.api.reach(batch.report))
     }
 
@@ -202,15 +213,20 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
                 if (pace.answered(result.value, now)) MikanRefresh.refresh(service, target.uuid, "stale")
             }
             is MikanResult.Missing -> {
-                missing = target.uuid
+                // No reports at this panel or its mikan-sub: none until the next download or the app's restart.
+                MikanReach.stop(target.uuid, batch.report.profileAtSeconds)
                 MikanReach.listen(null)
+                Log.i("mikan: the panel takes no reach reports, they stop until the next download")
             }
             is MikanResult.Refused -> if (result.status == 400 || result.status == 413) {
                 MikanReach.results.remove(batch.sent)
+                // The next report would be refused alike: not before the backoff.
+                pace.failed(now)
                 Log.w("mikan: a reach report was refused (HTTP ${result.status}), its results are dropped")
             } else {
                 retryAfter { pace.failed(now) }
             }
+            // A 429, or mikan-sub's 503 when its slots for reports are full: its Retry-After.
             is MikanResult.Later -> retryAfter { pace.later(result.retryAfterSeconds, now) }
             is MikanResult.Failed -> retryAfter { pace.failed(now) }
         }
@@ -223,12 +239,17 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
     }
 
     private suspend fun endpointsOf(target: MikanRefreshTarget): Endpoints = withContext(Dispatchers.IO) {
+        // The download's time before its files: one that lands between the reads goes with the time
+        // of the download before it, so the panel counts more as stale, never an old check as new.
+        val profileAt = MikanPanel.read(target.dir)?.profileAtSeconds
         val file = ProfileComposer.subscriptionFile(target.dir)
         val config = File(target.dir, ProfileComposer.CONFIG_FILE)
         val modified = file.lastModified()
         val runningModified = config.lastModified()
-        endpoints?.takeIf { it.file == file && it.modified == modified && it.runningModified == runningModified }
-            ?.let { return@withContext it }
+        endpoints?.takeIf {
+            it.file == file && it.modified == modified && it.runningModified == runningModified &&
+                it.profileAt == profileAt
+        }?.let { return@withContext it }
         val byName = try {
             val subscription = proxiesOf(file)
             MikanReachEndpoints.of(subscription, if (config == file) subscription else proxiesOf(config))
@@ -242,11 +263,14 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
             Log.w("mikan: the engine's snapshot of the profile is not readable (${e.javaClass.simpleName})")
             emptyMap()
         }
-        Endpoints(file, modified, runningModified, byName).also { endpoints = it }
+        Endpoints(file, modified, runningModified, profileAt, byName).also { endpoints = it }
     }
 
     /** The proxies of [file] as the engine reads them, read-only: no YAML is parsed here. */
     private fun proxiesOf(file: File) = Clash.parseProfileSnapshotFromYaml(file.readText()).proxies
+
+    /** The network the checks go over now. */
+    private suspend fun readNetwork(): MikanNetwork? = withContext(Dispatchers.IO) { network.read() }
 
     /** A test that finished, the next read or batch being due, or anything else that may change the target. */
     private suspend fun awaitWake(timeoutMillis: Long): Wake {
@@ -255,7 +279,10 @@ class MikanReachModule(service: Service) : Module<Unit>(service) {
             select<Wake> {
                 MikanReach.tests.onReceive { Wake.Test }
                 screen.onReceive { interactive = it.action != Intent.ACTION_SCREEN_OFF; Wake.Other }
-                profiles.onReceive { Wake.Other }
+                profiles.onReceive {
+                    if (it.action == Intents.ACTION_PROFILE_LOADED) checks.loaded(System.currentTimeMillis())
+                    Wake.Other
+                }
             }
         } ?: Wake.Due
     }

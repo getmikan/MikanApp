@@ -14,6 +14,9 @@ class MikanReachBatchTest {
     private val minute = 60_000L
     private val network = MikanNetwork(mcc = "250", mnc = "01", operator = "MTS RUS", country = "RU")
 
+    /** When the panel made the profile the results were checked against. */
+    private val profileAt = 1_799_999_400L
+
     private fun endpoints(vararg names: String) = names.associateWith { Endpoint("$it.example.com", 443, null) }
 
     @Test
@@ -23,12 +26,13 @@ class MikanReachBatchTest {
         assertTrue(results.record("A", Entry(MikanOutcome.Ok, 140, now - minute)))
         // An older result (a log line read late) does not replace a newer one.
         assertFalse(results.record("A", Entry(MikanOutcome.Reset, null, now - 3 * minute)))
-        val batch = MikanReachBatch.build(results.snapshot(), endpoints("A"), network, now)!!
+        val batch = MikanReachBatch.build(results.snapshot(), endpoints("A"), network, profileAt, now)!!
         assertEquals(
             listOf(MikanReachResult("A", "A.example.com", 443, null, MikanOutcome.Ok, 140)),
             batch.report.results,
         )
         assertEquals(network, batch.report.network)
+        assertEquals(profileAt, batch.report.profileAtSeconds)
     }
 
     @Test
@@ -36,7 +40,7 @@ class MikanReachBatchTest {
         val results = MikanReachResults()
         val names = (0 until 300).map { "p$it" }
         names.forEachIndexed { i, name -> results.record(name, Entry(MikanOutcome.Ok, 100, now - 300 + i)) }
-        val batch = MikanReachBatch.build(results.snapshot(), endpoints(*names.toTypedArray()), null, now)!!
+        val batch = MikanReachBatch.build(results.snapshot(), endpoints(*names.toTypedArray()), null, profileAt, now)!!
         val sent = batch.report.results.map { it.proxy }
         assertEquals(MikanLimits.REACH_RESULTS, sent.size)
         assertEquals(sent.size, sent.toSet().size)
@@ -52,7 +56,7 @@ class MikanReachBatchTest {
         val names = (0 until 256).map { "🇳🇱 ".repeat(20) + "server $it" }
         names.forEachIndexed { i, name -> results.record(name, Entry(MikanOutcome.Timeout, null, now - 256 + i)) }
         val all = names.associateWith { Endpoint("${"x".repeat(180)}.example.com", 443, "www.example.com") }
-        val batch = MikanReachBatch.build(results.snapshot(), all, network, now)!!
+        val batch = MikanReachBatch.build(results.snapshot(), all, network, profileAt, now)!!
         val sent = batch.report.results
         assertTrue(MikanReachBatch.bodyBytes(batch.report) <= MikanReachBatch.MAX_BODY_BYTES)
         assertTrue(sent.size in 1 until names.size)
@@ -68,7 +72,7 @@ class MikanReachBatchTest {
     fun aNameLongerThanThePanelReadsStaysOut() {
         val long = "n".repeat(257)
         val results = mapOf(long to Entry(MikanOutcome.Ok, 90, now), "short" to Entry(MikanOutcome.Ok, 90, now))
-        val sent = MikanReachBatch.build(results, endpoints(long, "short"), null, now)!!.report.results
+        val sent = MikanReachBatch.build(results, endpoints(long, "short"), null, profileAt, now)!!.report.results
         assertEquals(listOf("short"), sent.map { it.proxy })
     }
 
@@ -89,9 +93,9 @@ class MikanReachBatchTest {
             "fresh" to Entry(MikanOutcome.Ok, 90, now - minute),
         )
         val all = endpoints("old", "edge", "fresh")
-        assertEquals(listOf("fresh", "edge"), MikanReachBatch.build(results, all, null, now)!!.report.results.map { it.proxy })
-        assertEquals(listOf("fresh"), MikanReachBatch.build(results, all, null, now, since = now - 5 * minute)!!.report.results.map { it.proxy })
-        assertNull(MikanReachBatch.build(results, all, null, now + 11 * minute))
+        assertEquals(listOf("fresh", "edge"), MikanReachBatch.build(results, all, null, profileAt, now)!!.report.results.map { it.proxy })
+        assertEquals(listOf("fresh"), MikanReachBatch.build(results, all, null, profileAt, now, since = now - 5 * minute)!!.report.results.map { it.proxy })
+        assertNull(MikanReachBatch.build(results, all, null, profileAt, now + 11 * minute))
     }
 
     @Test
@@ -102,10 +106,10 @@ class MikanReachBatchTest {
             "failed" to Entry(MikanOutcome.Tls, 300, now),
             "user added" to Entry(MikanOutcome.Ok, 80, now),
         )
-        val sent = MikanReachBatch.build(results, endpoints("mine", "slow", "failed"), null, now)!!.report.results
+        val sent = MikanReachBatch.build(results, endpoints("mine", "slow", "failed"), null, profileAt, now)!!.report.results
         assertEquals(setOf("mine", "slow", "failed"), sent.map { it.proxy }.toSet())
         assertTrue(sent.all { it.ms == null })
-        assertNull(MikanReachBatch.build(mapOf("user added" to Entry(MikanOutcome.Ok, 80, now)), endpoints("mine"), null, now))
+        assertNull(MikanReachBatch.build(mapOf("user added" to Entry(MikanOutcome.Ok, 80, now)), endpoints("mine"), null, profileAt, now))
     }
 
     @Test
@@ -113,7 +117,7 @@ class MikanReachBatchTest {
         val results = MikanReachResults()
         results.record("A", Entry(MikanOutcome.Ok, 100, now))
         results.record("B", Entry(MikanOutcome.Ok, 100, now))
-        val batch = MikanReachBatch.build(results.snapshot(), endpoints("A", "B"), null, now)!!
+        val batch = MikanReachBatch.build(results.snapshot(), endpoints("A", "B"), null, profileAt, now)!!
         results.record("B", Entry(MikanOutcome.Timeout, null, now + 1))
         results.remove(batch.sent)
         assertEquals(mapOf("B" to Entry(MikanOutcome.Timeout, null, now + 1)), results.snapshot())
@@ -147,6 +151,19 @@ class MikanReachBatchTest {
         assertEquals(now + 600_000, pace.nextAllowedAt)
         pace.later(Long.MAX_VALUE, now)
         assertEquals(now + 86_400_000, pace.nextAllowedAt)
+    }
+
+    @Test
+    fun aBusyEdgesRetryAfterAndNoShorterOne() {
+        val pace = MikanReachPace()
+        // mikan-sub's 503 when its slots for reports are full.
+        pace.later(60, now)
+        assertEquals(now + 60_000, pace.nextAllowedAt)
+        // A Retry-After of 0 or 1 would post the report again in a loop.
+        for (seconds in listOf(0L, 1L)) {
+            pace.later(seconds, now)
+            assertEquals(now + 60_000, pace.nextAllowedAt)
+        }
     }
 
     @Test

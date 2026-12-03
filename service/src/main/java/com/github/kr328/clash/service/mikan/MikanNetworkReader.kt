@@ -36,22 +36,26 @@ internal class MikanNetworkReader(private val context: Context) {
         }
     }
 
-    /** A validated Wi-Fi or Ethernet network wins over a cellular one; the VPN's own is never counted. */
+    /**
+     * The kind of the active network, the one the core's connections leave through: this app sees
+     * it through its own VPN's ([MikanNetworkMapping.transportOf]). A Wi-Fi beside a mobile network
+     * says nothing of which of them carries the traffic.
+     */
     @Suppress("DEPRECATION") // allNetworks: the one call that lists every network on API 23 to 36.
     private fun transport(): Transport {
         val connectivity = context.getSystemService<ConnectivityManager>() ?: return Transport.Unknown
-        var cellular = false
-        for (network in connectivity.allNetworks) {
-            val caps = connectivity.getNetworkCapabilities(network) ?: continue
-            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
-            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue
-            val local = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-            if (local && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return Transport.Wifi
-            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) cellular = true
+        val active = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities) ?: return Transport.Unknown
+        return MikanNetworkMapping.transportOf(active.transports()) {
+            connectivity.allNetworks.mapNotNull(connectivity::getNetworkCapabilities)
+                .filter { !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
+                .filter { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
+                .map { it.transports() }
         }
-        return if (cellular) Transport.Cellular else Transport.Unknown
     }
+
+    /** The ids of the transports the network has. */
+    private fun NetworkCapabilities.transports(): Set<Int> =
+        (0..MAX_TRANSPORT_ID).filterTo(HashSet()) { hasTransport(it) }
 
     /** The data SIM's view of the network; the default one before API 24 or without a data SIM. */
     private fun telephony(): TelephonyManager? {
@@ -60,5 +64,10 @@ internal class MikanNetworkReader(private val context: Context) {
         val data = SubscriptionManager.getDefaultDataSubscriptionId()
         if (data == SubscriptionManager.INVALID_SUBSCRIPTION_ID) return default
         return default.createForSubscriptionId(data)
+    }
+
+    private companion object {
+        /** NetworkCapabilities numbers its transports from 0, up to 10 (satellite) in API 36. */
+        const val MAX_TRANSPORT_ID = 15
     }
 }

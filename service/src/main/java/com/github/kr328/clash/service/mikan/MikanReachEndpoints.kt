@@ -4,19 +4,15 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 
 /**
  * Where each proxy of the subscription dials, as a reach result names it (mikan #304 §2): its
- * server, its port and, with TLS, its server name. The proxies come from the engine's snapshot of
- * the subscription as downloaded (`Clash.parseProfileSnapshotFromYaml(...).proxies`), so a proxy
- * the user added, or one of a provider, has no endpoint and is never reported.
+ * server, its port and the TLS name the profile gives it. The proxies come from the engine's
+ * snapshot of the subscription as downloaded (`Clash.parseProfileSnapshotFromYaml(...).proxies`),
+ * so a proxy the user added, or one of a provider, has no endpoint and is never reported.
  */
 internal object MikanReachEndpoints {
     data class Endpoint(val server: String, val port: Int, val sni: String?)
-
-    /** Types that always speak TLS (or QUIC with TLS) without a `tls: true` of their own. */
-    private val tlsTypes = setOf("trojan", "hysteria", "hysteria2", "tuic", "anytls")
 
     private const val DIALER_PROXY = "dialer-proxy"
 
@@ -37,19 +33,18 @@ internal object MikanReachEndpoints {
         return out
     }
 
-    /** null for a proxy without a server or a valid port. */
+    /**
+     * null for a proxy without a server or a valid port. The TLS name is the entry's `sni`, or
+     * VLESS's `servername`, whatever its type: the panel skips the result of a server whose entry
+     * gives one when the report does not, and TrustTunnel or ShadowQUIC give one with no
+     * `tls: true` of their own. Only a `tls: false` written out leaves a name next to it unsent.
+     */
     fun endpointOf(proxy: JsonObject): Endpoint? {
         val server = proxy.text("server") ?: return null
         val port = proxy.text("port")?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
-        val sni = if (hasTls(proxy)) proxy.text("sni") ?: proxy.text("servername") else null
+        val tlsOff = (proxy["tls"] as? JsonPrimitive)?.content.equals("false", ignoreCase = true)
+        val sni = if (tlsOff) null else proxy.text("sni") ?: proxy.text("servername")
         return Endpoint(server, port, sni)
-    }
-
-    private fun hasTls(proxy: JsonObject): Boolean {
-        val tls = proxy["tls"] as? JsonPrimitive
-        if (tls?.booleanOrNull == true || tls?.content.equals("true", ignoreCase = true)) return true
-        if (proxy["reality-opts"].let { it != null && it != JsonNull }) return true
-        return proxy.text("type")?.lowercase() in tlsTypes
     }
 
     /** A string or number field as trimmed text; null when absent, empty or not a scalar. */

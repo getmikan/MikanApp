@@ -1,5 +1,7 @@
 package com.github.kr328.clash.service.mikan
 
+import android.net.NetworkCapabilities
+
 /**
  * The network fields of a reach report from what the system tells of the network in use, with no
  * location permission (mikan #304 §2, contract 4.6). On a mobile network: the operator's code
@@ -13,6 +15,31 @@ internal object MikanNetworkMapping {
     private const val MAX_OPERATOR_NAME = 64
     private val operatorCode = Regex("^[0-9]{5,6}$")
     private val countryCode = Regex("^[A-Za-z]{2}$")
+
+    /**
+     * The kind of the network the checks went over, by the transports (`NetworkCapabilities`
+     * ids) of the active network, [active]. This app's own active network is its VPN, which
+     * carries the transports of the network under it (Android 9 and later); where it carries none,
+     * [underlying] gives those of every other network with internet, VPNs left out. Cellular only
+     * when nothing but a mobile network can have carried the checks: `getNetworkOperator()` names
+     * the mobile network on Wi-Fi too, and the panel would file the Wi-Fi's block under it.
+     */
+    fun transportOf(active: Set<Int>, underlying: () -> List<Set<Int>>): Transport {
+        val own = active - NetworkCapabilities.TRANSPORT_VPN
+        val carriers = when {
+            own.isNotEmpty() -> own
+            NetworkCapabilities.TRANSPORT_VPN in active -> underlying().flatten().toSet()
+            else -> emptySet()
+        }
+        return when {
+            carriers.any { it in localTransports } -> Transport.Wifi
+            carriers == setOf(NetworkCapabilities.TRANSPORT_CELLULAR) -> Transport.Cellular
+            else -> Transport.Unknown
+        }
+    }
+
+    /** A provider's network on the spot, never the mobile operator's. */
+    private val localTransports = setOf(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_ETHERNET)
 
     /**
      * [operatorCode] is TelephonyManager's `networkOperator` (MCC and MNC, "25001"), [operatorName]

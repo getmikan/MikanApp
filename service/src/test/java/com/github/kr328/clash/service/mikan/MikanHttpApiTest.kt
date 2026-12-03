@@ -27,6 +27,8 @@ class MikanHttpApiTest {
         "x-mikan-features" to "groups, conn",
     )
 
+    private val reach = MikanReachReport(null, 1796290812, listOf(MikanReachResult("A", "a.example", 443, "a.example", MikanOutcome.Ok, 80)))
+
     @Before
     fun start() {
         server = MockWebServer()
@@ -114,15 +116,71 @@ class MikanHttpApiTest {
         assertEquals("""{"text":"words","logs":"logs"}""", report.body.readUtf8())
 
         server.enqueue(json(200, """{"accepted":1,"stale":0,"ignored":0,"counted":true,"next":900}"""))
-        val reach = api().reach(MikanReachReport(null, listOf(MikanReachResult("A", "a.example", 443, null, MikanOutcome.Ok, 80))))
-        assertEquals(900L, assertIs<MikanResult.Ok<MikanReachAnswer>>(reach).value.nextSeconds)
-        assertEquals("$sub/app/reach", server.takeRequest().path)
+        assertEquals(900L, assertIs<MikanResult.Ok<MikanReachAnswer>>(api().reach(reach)).value.nextSeconds)
+        val sent = server.takeRequest()
+        assertEquals("$sub/app/reach", sent.path)
+        assertEquals(
+            """{"profile_at":1796290812,"results":[{"proxy":"A","server":"a.example","port":443,"sni":"a.example","result":"ok","ms":80}]}""",
+            sent.body.readUtf8(),
+        )
     }
 
     @Test
     fun aMissingEndpointIsMissing() = runBlocking<Unit> {
         server.enqueue(MockResponse().setResponseCode(404).setBody("<html>404 page not found</html>"))
         assertEquals(MikanResult.Missing, api().state())
+        // Reports switched off, or a panel or mikan-sub without them.
+        server.enqueue(MockResponse().setResponseCode(404).setBody("404 page not found\n"))
+        assertEquals(MikanResult.Missing, api().reach(reach))
+    }
+
+    @Test
+    fun aBusyEdgeIsLaterNotMissing() = runBlocking<Unit> {
+        // mikan-sub with its slots for reports taken: 503, Retry-After: 60 and a text.
+        server.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "60").setBody("subscription service busy\n"))
+        assertEquals(MikanResult.Later(MikanResult.Later.BUSY, 60), api().reach(reach))
+        clock += 59_000
+        assertEquals(MikanResult.Later(MikanResult.Later.BUSY, 1), api().reach(reach))
+        assertEquals(1, server.requestCount)
+        // A 503 without a wait comes from whatever stands in front of the panel: a refusal.
+        clock += 1_000
+        server.enqueue(MockResponse().setResponseCode(503).setBody("Service Unavailable"))
+        assertEquals(MikanResult.Refused(503, ""), api().reach(reach))
+    }
+
+    @Test
+    fun tooManyReportsWaitTheirRetryAfter() = runBlocking<Unit> {
+        server.enqueue(json(429, """{"code":"too_many_requests"}""").setHeader("Retry-After", "537"))
+        assertEquals(MikanResult.Later("too_many_requests", 537), api().reach(reach))
+        clock += 536_000
+        assertEquals(MikanResult.Later("too_many_requests", 1), api().reach(reach))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun everyReportLaterHoldsTheProblemReportForItsWait() = runBlocking<Unit> {
+        // 3 kept in an hour, 10 in a day, 10 tries in an hour (the seconds to the next one), a busy panel.
+        for (wait in listOf(3600L, 86_400L, 1234L, 60L)) {
+            server.enqueue(json(429, """{"code":"report_later","retry_after":$wait}""").setHeader("Retry-After", "$wait"))
+            assertEquals(MikanResult.Later("report_later", wait), api().report("words", ""))
+            // Sent again before the wait is over: no request, and the wait that is left.
+            clock += 1_000
+            assertEquals(MikanResult.Later("report_later", wait - 1), api().report("words", ""))
+            clock += (wait - 1) * 1_000
+        }
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun aBrokenRetryAfterClosesTheRouteForADayAtMost() = runBlocking<Unit> {
+        server.enqueue(json(429, """{"code":"too_many_requests"}""").setHeader("Retry-After", "${Long.MAX_VALUE}"))
+        assertEquals(MikanResult.Later("too_many_requests", Long.MAX_VALUE), api().state())
+        clock += 86_399_000
+        assertIs<MikanResult.Later>(api().state())
+        clock += 1_000
+        server.enqueue(json(200, """{"name":"Ivan"}"""))
+        assertIs<MikanResult.Ok<MikanState>>(api().state())
+        assertEquals(2, server.requestCount)
     }
 
     @Test

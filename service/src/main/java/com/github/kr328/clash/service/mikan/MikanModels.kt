@@ -131,8 +131,16 @@ data class MikanChanges(
     val nextSeconds: Long,
 )
 
-/** One `POST app/reach` (#304 §2): how the servers of the profile answered, and from where. */
-data class MikanReachReport(val network: MikanNetwork?, val results: List<MikanReachResult>)
+/**
+ * One `POST app/reach` (#304 §2): how the servers of the profile answered, and from where.
+ * [profileAtSeconds] is when the panel made the profile the checks ran against
+ * ([MikanPanel.profileAtSeconds]): a server the panel changed since counts as stale.
+ */
+data class MikanReachReport(
+    val network: MikanNetwork?,
+    val profileAtSeconds: Long,
+    val results: List<MikanReachResult>,
+)
 
 /**
  * The network the device is on, as it knows it without a location permission: the operator and
@@ -157,7 +165,7 @@ data class MikanReachResult(
     val proxy: String,
     val server: String,
     val port: Int,
-    /** The TLS server name; null without TLS. */
+    /** The TLS name the profile gives the server; null for none. */
     val sni: String?,
     val outcome: MikanOutcome,
     /** The latency of an [MikanOutcome.Ok] check, milliseconds; null otherwise. */

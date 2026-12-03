@@ -58,6 +58,7 @@ internal object MikanWire {
         ReachWire.serializer(),
         ReachWire(
             network = report.network?.let { NetworkWire(it.mcc, it.mnc, it.operator, it.country, it.region) },
+            profileAt = report.profileAtSeconds,
             results = report.results.map {
                 ReachResultWire(it.proxy, it.server, it.port, it.sni, it.outcome.wire, it.ms)
             },
@@ -249,7 +250,11 @@ internal object MikanWire {
     private data class ReportWire(val text: String, val logs: String)
 
     @Serializable
-    private data class ReachWire(val network: NetworkWire? = null, val results: List<ReachResultWire>)
+    private data class ReachWire(
+        val network: NetworkWire? = null,
+        @SerialName("profile_at") val profileAt: Long,
+        val results: List<ReachResultWire>,
+    )
 
     @Serializable
     private data class NetworkWire(

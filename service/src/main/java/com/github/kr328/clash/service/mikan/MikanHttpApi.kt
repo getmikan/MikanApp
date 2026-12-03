@@ -41,9 +41,9 @@ object MikanApis {
 
 /**
  * [MikanApi] over HTTP. No redirect is followed (the device headers stay with the subscription's
- * host), nothing is cached, nothing of a URL is logged (it carries the token). A 429 with a wait
- * closes its route for this process until then: callers that ask sooner get [MikanResult.Later]
- * without a request.
+ * host), nothing is cached, nothing of a URL is logged (it carries the token). A 429 with a wait,
+ * or a 503 of a busy mikan-sub, closes its route for this process until then: callers that ask
+ * sooner get [MikanResult.Later] without a request.
  */
 class MikanHttpApi(
     private val endpoint: MikanEndpoint,
@@ -103,7 +103,9 @@ class MikanHttpApi(
         when (result) {
             is MikanResult.Ok -> Unit
             is MikanResult.Later -> {
-                result.retryAfterSeconds?.let { closed[route] = Gate(now() + it * 1000, result.code) }
+                result.retryAfterSeconds?.let {
+                    closed[route] = Gate(now() + it.coerceAtMost(MAX_CLOSED_SECONDS) * 1000, result.code)
+                }
                 Log.w("mikan: $label later: ${result.code}")
             }
             is MikanResult.Missing -> Log.d("mikan: $label missing")
@@ -154,17 +156,21 @@ class MikanHttpApi(
             404 -> MikanResult.Missing
             429 -> {
                 val error = MikanWire.error(text)
-                val seconds = http.retryAfter?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
-                    ?: error.retryAfter?.takeIf { it >= 0 }
                 MikanResult.Later(
                     code = error.code.ifEmpty { "too_many_requests" },
-                    retryAfterSeconds = seconds,
+                    retryAfterSeconds = http.retryAfterSeconds() ?: error.retryAfter?.takeIf { it >= 0 },
                     unbindAfterMillis = Rfc3339.parseMillis(error.unbindAfter),
                 )
             }
+            // mikan-sub without a free slot, never a missing endpoint: back after its Retry-After.
+            503 -> http.retryAfterSeconds()?.let { MikanResult.Later(MikanResult.Later.BUSY, it) }
+                ?: MikanResult.Refused(http.status, MikanWire.error(text).code)
             else -> MikanResult.Refused(http.status, MikanWire.error(text).code)
         }
     }
+
+    /** `Retry-After` in seconds; null without one, or with an HTTP date, which the panel never sends. */
+    private fun Answer.Http.retryAfterSeconds(): Long? = retryAfter?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
 
     private suspend fun execute(http: OkHttpClient, request: Request): Answer =
         suspendCancellableCoroutine { continuation ->
@@ -218,8 +224,14 @@ class MikanHttpApi(
         /** A held `changes` may answer at the very end of its wait: the read waits that much longer. */
         private const val HOLD_MARGIN_SECONDS = 15L
 
-        /** A route a 429 closed: until when (Unix ms), and the panel's code for it. */
+        /** A route a 429 or a busy 503 closed: until when (Unix ms), and the code for it. */
         private data class Gate(val untilMillis: Long, val code: String)
+
+        /**
+         * The longest a Retry-After closes a route: a day, the panel's longest (a subscription's
+         * daily reports). A larger value is a broken one, and would overflow the clock.
+         */
+        private const val MAX_CLOSED_SECONDS = 86_400L
 
         /** Per process, forgotten on restart. */
         private val closed = ConcurrentHashMap<String, Gate>()

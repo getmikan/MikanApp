@@ -4,8 +4,9 @@ import kotlin.random.Random
 
 /**
  * When the next reach report of one profile may go (contract 4.4): no sooner than the panel's
- * `next` after its last answer, its Retry-After after a 429, a backoff of 60 s doubling to 15 min
- * after a failure. Times are the caller's monotonic clock, in ms. Not thread-safe: one sender.
+ * `next` after its last answer, the Retry-After of a 429 or of a busy mikan-sub's 503, a backoff
+ * of 60 s doubling to 15 min after a failure. Times are the caller's monotonic clock, in ms. Not
+ * thread-safe: one sender.
  */
 internal class MikanReachPace(private val random: Random = Random.Default) {
     /** No report before then. */
@@ -29,11 +30,13 @@ internal class MikanReachPace(private val random: Random = Random.Default) {
     }
 
     /**
-     * A 429: back no sooner than [retryAfterSeconds] (at most [LATER_MAX_SECONDS]), or
+     * A 429, or a 503 of mikan-sub with no slot for reports: back no sooner than
+     * [retryAfterSeconds] (from [LATER_MIN_SECONDS] to [LATER_MAX_SECONDS]), or
      * [LATER_DEFAULT_SECONDS] when not said.
      */
     fun later(retryAfterSeconds: Long?, now: Long) {
-        nextAllowedAt = now + (retryAfterSeconds ?: LATER_DEFAULT_SECONDS).coerceIn(0, LATER_MAX_SECONDS) * 1000
+        val seconds = (retryAfterSeconds ?: LATER_DEFAULT_SECONDS).coerceIn(LATER_MIN_SECONDS, LATER_MAX_SECONDS)
+        nextAllowedAt = now + seconds * 1000
     }
 
     /** No usable answer: wait longer each time in a row, with a jitter of ±10 %. */
@@ -45,6 +48,12 @@ internal class MikanReachPace(private val random: Random = Random.Default) {
 
     companion object {
         const val LATER_DEFAULT_SECONDS = 600L
+
+        /**
+         * mikan-sub's wait when its slots for reports are full, and the panel's waits are longer:
+         * a shorter Retry-After (0, say) would send the report again in a loop.
+         */
+        const val LATER_MIN_SECONDS = 60L
 
         /** A Retry-After past this is a broken one: the longest `next` the app takes of the panel. */
         const val LATER_MAX_SECONDS = 86_400L

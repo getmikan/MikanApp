@@ -49,18 +49,25 @@ sealed interface MikanResult<out T> {
      * 429: ask again no sooner than [retryAfterSeconds] from now (the `Retry-After` header, else
      * the body's `retry_after`; null when the panel gave neither). [code] is the panel's:
      * `too_many_requests`, `unbind_cooldown` (with [unbindAfterMillis] when the panel knows it)
-     * or `report_later`.
+     * or `report_later`. Also a 503 with `Retry-After`, [BUSY]: mikan-sub has no slot for the
+     * request now (a report: `Retry-After: 60`). The endpoint is there all the same.
      */
     data class Later(
         val code: String,
         val retryAfterSeconds: Long?,
         val unbindAfterMillis: Long? = null,
-    ) : MikanResult<Nothing>
+    ) : MikanResult<Nothing> {
+        companion object {
+            /** The [code] of a 503 with `Retry-After`, which carries no code of the panel's. */
+            const val BUSY = "busy"
+        }
+    }
 
     /**
      * Any other status: [code] is the body's `{"code"}`, "" when it had none. The ones the app
      * reads: 403 `unbind_off` and `reports_off`, 413 `too_large`, 422 `report_empty`,
-     * 400 `bad_request`, 500 `internal`.
+     * 400 `bad_request`, 500 `internal`; a 503 without `Retry-After`, from whatever stands in
+     * front of the panel.
      */
     data class Refused(val status: Int, val code: String) : MikanResult<Nothing>
 

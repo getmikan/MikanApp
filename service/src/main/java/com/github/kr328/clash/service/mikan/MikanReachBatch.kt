@@ -25,15 +25,16 @@ internal object MikanReachBatch {
     data class Batch(val report: MikanReachReport, val sent: Map<String, Entry>)
 
     /**
-     * [results] by proxy name, [endpoints] of the subscription by name; [since] drops results
-     * older than the profile's files (they were checked against servers or chains it no longer has).
-     * The oldest results stay for a later report when all of them would not fit in the body.
-     * null when nothing is left to send.
+     * [results] by proxy name, [endpoints] of the subscription by name, checked over [network]
+     * against the profile the panel made at [profileAtSeconds]; [since] drops results checked
+     * before that profile ran, or on another network. The oldest results stay for a later report
+     * when all of them would not fit in the body. null when nothing is left to send.
      */
     fun build(
         results: Map<String, Entry>,
         endpoints: Map<String, Endpoint>,
         network: MikanNetwork?,
+        profileAtSeconds: Long,
         now: Long,
         since: Long = 0,
     ): Batch? {
@@ -42,17 +43,20 @@ internal object MikanReachBatch {
             .sortedByDescending { it.value.atMillis }
             .take(MikanLimits.REACH_RESULTS)
         if (fresh.isEmpty()) return null
-        val all = fresh.map { (proxy, entry) -> resultOf(proxy, endpoints.getValue(proxy), entry) }
-        val count = fittingCount(network, all)
-        return Batch(MikanReachReport(network, all.take(count)), fresh.take(count).associate { it.key to it.value })
+        val checked = fresh.map { (proxy, entry) -> resultOf(proxy, endpoints.getValue(proxy), entry) }
+        val all = MikanReachReport(network, profileAtSeconds, checked)
+        val count = fittingCount(all)
+        val sent = fresh.take(count).associate { it.key to it.value }
+        return Batch(all.copy(results = checked.take(count)), sent)
     }
 
     /** The bytes of `POST app/reach`'s body for [report], as [MikanApi.reach] sends it. */
     fun bodyBytes(report: MikanReachReport): Int = MikanWire.reachBody(report).toByteArray(Charsets.UTF_8).size
 
-    /** The most of [results], newest first, whose body stays within [MAX_BODY_BYTES]; at least one. */
-    private fun fittingCount(network: MikanNetwork?, results: List<MikanReachResult>): Int {
-        fun fits(count: Int) = bodyBytes(MikanReachReport(network, results.take(count))) <= MAX_BODY_BYTES
+    /** The most results of [all], newest first, whose body stays within [MAX_BODY_BYTES]; at least one. */
+    private fun fittingCount(all: MikanReachReport): Int {
+        val results = all.results
+        fun fits(count: Int) = bodyBytes(all.copy(results = results.take(count))) <= MAX_BODY_BYTES
         if (fits(results.size)) return results.size
         // A longer prefix never weighs less: halving finds the longest that fits.
         var low = 1
