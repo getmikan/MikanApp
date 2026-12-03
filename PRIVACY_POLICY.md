@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Mikan for Android** · effective October 4, 2026 · [Русская версия](PRIVACY_POLICY.ru.md)
+**Mikan for Android** · effective December 3, 2026 · [Русская версия](PRIVACY_POLICY.ru.md)
 
 Mikan is a free, open-source client for Clash Meta (mihomo) proxy profiles. It is published by the Mikan project (github.com/getmikan) under the GNU GPL v3. This policy explains what the app does with your data. In short: Mikan has no accounts, no analytics, no ads and no servers of its own that collect your data.
 
@@ -23,6 +23,16 @@ Mikan connects only where you or your profiles tell it to:
 
 Every service above sees your IP address when the app connects to it, as any internet service does.
 
+### If your provider runs a mikan panel
+
+With a subscription from a mikan panel the app does more. All of it goes only to that panel, at the address of your subscription, with the same app name, version and device details as the subscription download.
+
+- **App name and version.** Every request to a subscription's address carries them (for example `mikan/1.5.0`), the download included, so that the panel serves the profile made for the app's core. The app sends them to every provider; one without a mikan panel ignores them.
+- **Server changes.** While the VPN and the screen are on, the app asks the panel every 20 to 30 seconds whether the servers of your subscription changed, and downloads the subscription again when they did. With the screen off it does not ask. It stops when you turn off Settings → App → Subscription updates → "Update subscriptions automatically".
+- **Reachability reports.** After a latency test, and when the core reports a failed connection, the app tells the panel which of the panel's servers answered and how fast. It adds the mobile operator (code and name) and the country of the network; on Wi-Fi, only the country. The report holds no IP addresses, no device identifiers and nothing about the sites and apps you use. Turn it off in Settings → App → Subscription updates → "Report server reachability"; it is on by default.
+- **Account screen.** It asks the panel for the balance, term, traffic, plan and devices of your subscription, and unbinds a device only when you ask.
+- **Report a problem.** It sends the text you write and, if you leave the logs switch on, the app's recent logs with links, keys, passwords and identifiers removed. Nothing is sent until you tap the send button.
+
 ## Permissions
 
 - **VPN service** routes your device's traffic through the servers of your profile. This is the app's core function.
@@ -30,7 +40,7 @@ Every service above sees your IP address when the app connects to it, as any int
 - **Query all packages** lets you choose which apps go through the proxy and which do not. The list of installed apps is used only on the device and is never sent anywhere.
 - **Camera** is used only when you scan a QR code to add a profile or pair a device. Images are processed on the device and are not saved or sent.
 - **Start at boot** restores the connection after a restart, if you turn that on.
-- **Network state** lets the app react when your network changes.
+- **Network state** lets the app react when your network changes, and tell a mobile network from Wi-Fi in reachability reports.
 
 ## Data we collect
 
