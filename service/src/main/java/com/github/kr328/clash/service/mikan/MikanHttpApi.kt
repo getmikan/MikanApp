@@ -10,6 +10,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -97,13 +98,8 @@ class MikanHttpApi(
             if (left > 0) return MikanResult.Later(gate.code, (left + 999) / 1000)
             closed.remove(route, gate)
         }
-        val request = withContext(Dispatchers.IO) {
-            Request.Builder().url(endpoint.url(name, spec.query)).apply {
-                headers().forEach { (key, value) -> header(key, value) }
-                if (spec.body == null) get() else post(spec.body.toRequestBody(JSON))
-            }.build()
-        }
-        val result = execute(http, request).toResult(read)
+        val request = withContext(Dispatchers.IO) { requestOf(name, spec) }
+        val result = if (request == null) MikanResult.Failed(BAD_HEADER) else execute(http, request).toResult(read)
         when (result) {
             is MikanResult.Ok -> Unit
             is MikanResult.Later -> {
@@ -116,6 +112,30 @@ class MikanHttpApi(
         }
         return result
     }
+
+    /**
+     * The request with the download's headers, byte for byte as the Go download sends them: a
+     * value outside ASCII (a typed User-Agent, a device model) goes as UTF-8, where OkHttp's own
+     * check would throw. null for a header the download cannot send either: a control character
+     * in a value, an invalid name.
+     */
+    private fun requestOf(name: String, spec: Spec): Request? {
+        val download = Headers.Builder()
+        try {
+            for ((key, value) in headers()) {
+                if (value.any(::isControl)) return null
+                download.addUnsafeNonAscii(key, value)
+            }
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        return Request.Builder().url(endpoint.url(name, spec.query)).headers(download.build()).apply {
+            if (spec.body == null) get() else post(spec.body.toRequestBody(JSON))
+        }.build()
+    }
+
+    /** What Go's HTTP client refuses in a header value: ASCII controls other than the tab. */
+    private fun isControl(c: Char): Boolean = (c < ' ' && c != '\t') || c == '\u007f'
 
     private sealed interface Answer {
         class Http(val status: Int, val retryAfter: String?, val body: String?) : Answer
@@ -184,6 +204,9 @@ class MikanHttpApi(
 
     companion object {
         private val JSON = "application/json".toMediaType()
+
+        /** [MikanResult.Failed] of a request the download's headers cannot make; never their values. */
+        private const val BAD_HEADER = "bad header"
 
         /** The most of an answer read: a state with every device fits many times over. */
         private const val MAX_BODY = 1 shl 20

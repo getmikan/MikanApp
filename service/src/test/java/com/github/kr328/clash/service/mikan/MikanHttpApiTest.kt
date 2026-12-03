@@ -38,8 +38,10 @@ class MikanHttpApiTest {
         server.shutdown()
     }
 
-    private fun api(link: String = server.url("$sub?format=clash").toString()) =
-        MikanHttpApi(MikanEndpoint.of(link)!!, headers = { downloadHeaders }, now = { clock })
+    private fun api(
+        link: String = server.url("$sub?format=clash").toString(),
+        headers: Map<String, String> = downloadHeaders,
+    ) = MikanHttpApi(MikanEndpoint.of(link)!!, headers = { headers }, now = { clock })
 
     private fun json(status: Int, body: String) =
         MockResponse().setResponseCode(status).setHeader("Content-Type", "application/json").setBody(body)
@@ -54,6 +56,25 @@ class MikanHttpApiTest {
         assertEquals("$sub/app/state", request.path)
         for ((key, value) in downloadHeaders) assertEquals(value, request.getHeader(key), key)
         assertNull(request.getHeader("Accept"))
+    }
+
+    @Test
+    fun headersOutsideAsciiGoAsTheDownloadSendsThem() = runBlocking<Unit> {
+        // A typed User-Agent and a vendor's model name: the Go download sends them as UTF-8.
+        val typed = downloadHeaders + mapOf("User-Agent" to "Клиент/1.0 – тест", "x-device-model" to "小米 13\tPro")
+        server.enqueue(json(200, """{"name":"Ivan"}"""))
+        assertIs<MikanResult.Ok<MikanState>>(api(headers = typed).state())
+        val request = server.takeRequest()
+        assertEquals("Клиент/1.0 – тест", request.getHeader("User-Agent"))
+        assertEquals("小米 13\tPro", request.getHeader("x-device-model"))
+    }
+
+    @Test
+    fun aHeaderTheDownloadCannotSendFailsWithoutARequest() = runBlocking<Unit> {
+        val injected = downloadHeaders + ("User-Agent" to "mihomo\r\nX-Injected: 1")
+        assertEquals(MikanResult.Failed("bad header"), api(headers = injected).state())
+        assertEquals(MikanResult.Failed("bad header"), api(headers = downloadHeaders + ("bad name" to "x")).unbind(41))
+        assertEquals(0, server.requestCount)
     }
 
     @Test
