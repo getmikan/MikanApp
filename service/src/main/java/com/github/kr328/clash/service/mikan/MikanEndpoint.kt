@@ -5,9 +5,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Where one subscription's app endpoints live: its link without the query and the fragment, then
- * `app/<name>` (mikan #303 §2: `/<sub_path>/<token>/app/<name>`, through mikan-sub `/<token>/app/<name>`).
- * The link's token is its last path segment, 24 letters and digits: a link of another shape is no
- * mikan subscription's, and gets no endpoint. The link carries the token: never log a URL of it.
+ * `/app/<name>` (mikan #303 §2: `/<sub_path>/<token>/app/<name>`, through mikan-sub `/<token>/app/<name>`).
+ * Whatever the path: a link of the panel a client was imported from (Marzban, PasarGuard,
+ * Remnawave) keeps its own, a client type after the token included (`/sub/<token>/clash`), and the
+ * panel serves the endpoints under it too. Whether the link is a mikan panel's, its download tells
+ * ([MikanPanel]). The link carries the token: never log a URL of it.
  */
 class MikanEndpoint private constructor(
     private val base: HttpUrl,
@@ -24,19 +26,13 @@ class MikanEndpoint private constructor(
     internal val key: String get() = base.toString()
 
     companion object {
-        private val token = Regex("^[A-Za-z0-9]{24}$")
-
-        /** The endpoints of the subscription link [source]; null when it cannot be a mikan one's. */
+        /** The endpoints of the subscription link [source]; null when it is no HTTP(S) link. */
         fun of(source: String): MikanEndpoint? {
             val url = source.trim().toHttpUrlOrNull() ?: return null
-            val segments = url.pathSegments.dropLastWhile { it.isEmpty() }
-            if (segments.isEmpty() || !token.matches(segments.last())) return null
-            val base = url.newBuilder()
-                .query(null)
-                .fragment(null)
-                .encodedPath("/")
-                .apply { segments.forEach { addPathSegment(it) } }
-                .build()
+            // The path as the link writes it, without a slash at its end: the panel and mikan-sub
+            // refuse a path with "//" before app/.
+            val path = url.encodedPath.trimEnd('/')
+            val base = url.newBuilder().query(null).fragment(null).encodedPath(path.ifEmpty { "/" }).build()
             val format = url.queryParameter("format")?.trim()?.takeIf { it.isNotEmpty() }
             return MikanEndpoint(base, format)
         }

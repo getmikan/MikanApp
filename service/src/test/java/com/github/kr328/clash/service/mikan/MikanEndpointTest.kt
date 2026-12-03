@@ -30,12 +30,33 @@ class MikanEndpointTest {
     }
 
     @Test
-    fun otherLinksHaveNoEndpoints() {
-        assertNull(MikanEndpoint.of("https://vpn.example.com/sub/short"))
-        assertNull(MikanEndpoint.of("https://vpn.example.com/sub/${token}x"))
-        assertNull(MikanEndpoint.of("https://vpn.example.com/"))
+    fun anImportedPanelsLinkKeepsItsPathTypeAndAll() {
+        // Marzban and PasarGuard put a client type after the token, Remnawave its own path and type.
+        val marzban = MikanEndpoint.of("https://old.example.com/sub/dXNlcjEsMTc5NjI1NjAwMAZ8Y2xKa0FhQmJDYw/clash?x=1")!!
+        assertEquals(
+            "https://old.example.com/sub/dXNlcjEsMTc5NjI1NjAwMAZ8Y2xKa0FhQmJDYw/clash/app/changes?wait=20",
+            marzban.url("changes", mapOf("wait" to "20")).toString(),
+        )
+        assertNull(marzban.format)
+        val remnawave = MikanEndpoint.of("https://rw.example.com/api/sub/Ab3_x-9q/mihomo")!!
+        assertEquals("https://rw.example.com/api/sub/Ab3_x-9q/mihomo/app/reach", remnawave.url("reach").toString())
+        // A short token, and the link's own escapes, byte for byte.
+        assertEquals("https://vpn.example.com/s/a%7Eb/app/state", MikanEndpoint.of("https://vpn.example.com/s/a%7Eb")!!.url("state").toString())
+    }
+
+    @Test
+    fun oneSlashGoesBeforeApp() {
+        // The panel and mikan-sub refuse a path with "//".
+        assertEquals("https://edge.example.com/$token/app/state", MikanEndpoint.of("https://edge.example.com/$token//")!!.url("state").toString())
+        assertEquals("https://vpn.example.com/app/state", MikanEndpoint.of("https://vpn.example.com/")!!.url("state").toString())
+        assertEquals("https://vpn.example.com/app/state", MikanEndpoint.of("https://vpn.example.com")!!.url("state").toString())
+    }
+
+    @Test
+    fun aLinkThatIsNoHttpOneHasNoEndpoints() {
         assertNull(MikanEndpoint.of("content://com.example/$token"))
         assertNull(MikanEndpoint.of("vless://uuid@host:443#$token"))
+        assertNull(MikanEndpoint.of("not a link"))
         assertNull(MikanEndpoint.of(""))
     }
 }

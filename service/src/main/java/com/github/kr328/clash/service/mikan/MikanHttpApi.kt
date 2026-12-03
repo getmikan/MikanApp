@@ -26,8 +26,8 @@ import kotlin.coroutines.resume
 /** The [MikanApi] of one subscription, in the process that asks (the UI or `:background`). */
 object MikanApis {
     /**
-     * The endpoints of profile [uuid] whose link is [source]; null when the link cannot be a mikan
-     * subscription's. The calls carry the headers of the profile's download, its User-Agent
+     * The endpoints of profile [uuid] whose link is [source]; null when the link is no HTTP(S)
+     * one. The calls carry the headers of the profile's download, its User-Agent
      * override included, read at each call. Cheap and main-safe; so are the calls.
      */
     fun of(context: Context, uuid: UUID, source: String): MikanApi? {

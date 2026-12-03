@@ -212,4 +212,13 @@ class MikanReportRedactorTest {
         assertEquals(listOf("https://vpn.example.com/a/short"), MikanReportRedactor.linkSecrets("https://vpn.example.com/a/short"))
         assertEquals(emptyList(), MikanReportRedactor.linkSecrets(" "))
     }
+
+    @Test
+    fun anImportedPanelsLinkGivesItsTokenBeforeTheClientType() {
+        // Marzban's /sub/<token>/clash: the app endpoints work under it, so its reports go too.
+        val link = "https://old.example.com/sub/dXNlcjEsMTc5NjI1NjAwMAZ8Y2xKa0FhQmJDYw/clash"
+        assertEquals(listOf(link, "dXNlcjEsMTc5NjI1NjAwMAZ8Y2xKa0FhQmJDYw"), MikanReportRedactor.linkSecrets(link))
+        val logs = "sub dXNlcjEsMTc5NjI1NjAwMAZ8Y2xKa0FhQmJDYw refreshed"
+        assertEquals("sub ${MikanReportRedactor.MASK} refreshed", MikanReportRedactor.redact(logs, MikanReportRedactor.linkSecrets(link)))
+    }
 }

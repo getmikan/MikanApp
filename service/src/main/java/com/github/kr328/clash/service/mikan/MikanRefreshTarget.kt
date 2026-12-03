@@ -11,7 +11,7 @@ import java.util.UUID
 /**
  * The active profile when a mikan panel serves it: what the background work of mikan #303 and
  * #304 (connection changes, reach reports, their refreshes) acts on. Only an imported URL profile
- * whose last download carried X-Mikan-* headers, with a link that can have app endpoints.
+ * whose last download carried X-Mikan-* headers, with an HTTP(S) link ([MikanEndpoint]).
  */
 internal class MikanRefreshTarget private constructor(
     val uuid: UUID,

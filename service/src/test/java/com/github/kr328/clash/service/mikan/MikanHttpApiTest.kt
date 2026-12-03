@@ -90,6 +90,15 @@ class MikanHttpApiTest {
     }
 
     @Test
+    fun anImportedPanelsLinkHasItsEndpointsUnderItsOwnPath() = runBlocking<Unit> {
+        // Marzban's link with its client type: the panel takes the format from the type itself.
+        val link = "/sub${System.nanoTime()}/dXNlcjEsMTc5NjI1NjAwMAZ8Y2xKa0FhQmJDYw/clash"
+        server.enqueue(json(200, """{"changed":false,"version":"1.0f9e8d7c6b5a4932","next":30}"""))
+        assertIs<MikanResult.Ok<MikanChanges>>(api(server.url(link).toString()).changes("1.0f9e8d7c6b5a4932", 20))
+        assertEquals("$link/app/changes?since=1.0f9e8d7c6b5a4932&wait=20", server.takeRequest().path)
+    }
+
+    @Test
     fun unbindReportAndReachPostJson() = runBlocking<Unit> {
         server.enqueue(MockResponse().setResponseCode(204))
         assertEquals(MikanResult.Ok(Unit), api().unbind(41))

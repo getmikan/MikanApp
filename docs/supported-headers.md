@@ -130,7 +130,7 @@ Sent by a mikan panel only to a request with `x-mikan-features` (§1); no `X-Bra
 | `X-Mikan-Groups` | `base64:` + JSON `{"v":1,…}` | Server groups with traffic of their own: a line per group on the Home card, "Server groups" in the subscription sheet (used of total, packages, reset date, "Buy more traffic" on `profile-web-page-url`), the group's badge and a filter in the node picker, a notice when a group ran out. Full format in [operator-api/headers.md](operator-api/headers.md#x-mikan-groups). |
 | `X-Mikan-Conn` | `<version>.<16 hex>` | The connections' version of this download (`conn` in `x-mikan-features`). Kept in `fetch-headers.json`; while the VPN runs, `GET app/changes?since=<it>` tells the app when the servers of its profile moved, and the app downloads the subscription again. |
 
-Any X-Mikan-* header marks the subscription as a mikan panel's (`service/mikan/MikanPanel`): only then does the app use the panel's app endpoints, and an endpoint that answers 404 is hidden as one the panel does not have.
+Any X-Mikan-* header marks the subscription as a mikan panel's (`service/mikan/MikanPanel`): only then does the app use the panel's app endpoints, and an endpoint that answers 404 is hidden as one the panel does not have. The endpoints live under the subscription link's own path (`<link>/app/<name>`, without the link's query), whatever it is: the link of a panel a client was imported from, `/sub/<token>/clash` say, included.
 
 ---
 

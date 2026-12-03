@@ -18,7 +18,7 @@ object MikanReportRedactor {
     /** A shorter secret would match ordinary words. */
     private const val MIN_SECRET = 6
 
-    /** A link's last path segment this long is its token. */
+    /** A link's path segment this long is a token. */
     private const val MIN_TOKEN = 16
 
     private const val PEM_MARK = "PRIVATE KEY-----"
@@ -87,13 +87,16 @@ object MikanReportRedactor {
         }
     }
 
-    /** [source] as it is, without its query and fragment, and its last path segment when it is a token. */
+    /**
+     * [source] as it is, without its query and fragment, and each path segment long enough to be
+     * its token: not always the last one, as a link of an imported panel puts a client type after
+     * it (`/sub/<token>/clash`), and the app endpoints work under such a link too.
+     */
     internal fun linkSecrets(source: String): List<String> {
         val whole = source.trim().takeIf { it.isNotEmpty() } ?: return emptyList()
         val bare = whole.substringBefore('#').substringBefore('?')
-        val token = bare.toHttpUrlOrNull()?.encodedPathSegments?.lastOrNull { it.isNotEmpty() }
-            ?.takeIf { it.length >= MIN_TOKEN }
-        return listOfNotNull(whole, bare, token).distinct()
+        val tokens = bare.toHttpUrlOrNull()?.encodedPathSegments.orEmpty().filter { it.length >= MIN_TOKEN }
+        return (listOf(whole, bare) + tokens).distinct()
     }
 
     /**
