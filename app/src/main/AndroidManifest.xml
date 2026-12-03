@@ -196,6 +196,17 @@
             android:exported="false"
             android:label="@string/subscription_identity" />
         <activity
+            android:name=".MikanAccountActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/mikan_account" />
+        <activity
+            android:name=".MikanReportActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/mikan_report"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ThemeSettingsActivity"
             android:configChanges="uiMode"
             android:exported="false"

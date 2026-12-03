@@ -518,6 +518,10 @@ class MainActivity : BaseActivity<MainDesign>() {
                     showProfileQuickEditSheet(design, profile) { dashboard.fetch(design) }
                 }
 
+                design.profileAccountRequests.onReceive { profile ->
+                    startActivity(MikanAccountActivity::class.intent.setUUID(profile.uuid))
+                }
+
                 design.profileUpdateAllRequests.onReceive {
                     profileActions.updateAll(dashboardScope, design)
                 }

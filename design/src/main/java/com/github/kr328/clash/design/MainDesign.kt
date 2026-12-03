@@ -111,6 +111,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     val profileActivateRequests = Channel<Profile>(Channel.UNLIMITED)
     val profileMenuRequests = Channel<Pair<Profile, View>>(Channel.UNLIMITED)
     val profileEditRequests = Channel<Profile>(Channel.UNLIMITED)
+    /** The account screen of a mikan panel's subscription (#303), from its sheet. */
+    val profileAccountRequests = Channel<Profile>(Channel.UNLIMITED)
     val patchHomeProxyRequests = Channel<Triple<Profile, String, String>>(Channel.CONFLATED)
     /**
      * A ping-all request. Was a Triple until the custom latency target arrived; [testUrl] is blank
@@ -172,6 +174,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     private val expandedProfileUuids: LinkedHashSet<UUID> = linkedSetOf()
     private val subscriptionPreviewUuids: LinkedHashSet<UUID> = linkedSetOf()
     private val pendingSubscriptionPickers = mutableSetOf<UUID>()
+    /** Downloaded subscriptions of a mikan panel: their sheet offers the account. */
+    private var mikanPanels: Set<UUID> = emptySet()
     private var currentModeSegment: TunnelState.Mode = TunnelState.Mode.Rule
     private var suppressModeSegment = false
     private var activeProfileForQuickActions: Profile? = null
@@ -238,6 +242,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         clickGuard = subscriptionClickGuard,
         profiles = { tabProfilesAll },
         isLoadingServers = { it in pendingSubscriptionPickers },
+        isMikanPanel = { it in mikanPanels },
         onOpened = { profile ->
             subscriptionPreviewUuids.clear()
             subscriptionPreviewUuids.add(profile.uuid)
@@ -250,6 +255,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         onEdit = { profile -> profileEditRequests.trySend(profile) },
         onPickServer = { profile -> openSubscriptionPicker(profile) },
         onUpdate = { profile -> requestSubscriptionUpdate(profile) },
+        onAccount = { profile -> profileAccountRequests.trySend(profile) },
     )
     private val tabItemTouchHelper = profilesTabTouchHelper(uiStore, tabProfileAdapter) { order ->
         profileReorderRequests.trySend(order)
@@ -512,6 +518,15 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
             tabProfileAdapter.serverGroupsByProfile = groups
             renderActiveProfileCard(activeProfileForQuickActions)
             renderHomeSubscriptionLayout()
+            refreshSubscriptionDetails()
+        }
+    }
+
+    /** The downloaded subscriptions of a mikan panel (#303): their sheet offers the account screen. */
+    suspend fun setMikanPanels(uuids: Set<UUID>) {
+        withContext(Dispatchers.Main) {
+            if (uuids == mikanPanels) return@withContext
+            mikanPanels = uuids
             refreshSubscriptionDetails()
         }
     }
