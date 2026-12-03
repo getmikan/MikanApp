@@ -92,6 +92,17 @@ class MikanHttpApiTest {
     }
 
     @Test
+    fun aMillisecondCounterGoesBackByteForByte() = runBlocking<Unit> {
+        // 13 digits today, up to 19 (int64): kept as the panel wrote it, and echoed so in since.
+        for (version in listOf("1796256000123.0f9e8d7c6b5a4932", "9223372036854775807.0f9e8d7c6b5a4932")) {
+            server.enqueue(json(200, """{"changed":false,"version":"$version","next":30}"""))
+            val answer = assertIs<MikanResult.Ok<MikanChanges>>(api().changes(version, 20)).value
+            assertEquals(version, answer.version)
+            assertEquals("$sub/app/changes?since=$version&wait=20&format=clash", server.takeRequest().path)
+        }
+    }
+
+    @Test
     fun anImportedPanelsLinkHasItsEndpointsUnderItsOwnPath() = runBlocking<Unit> {
         // Marzban's link with its client type: the panel takes the format from the type itself.
         val link = "/sub${System.nanoTime()}/dXNlcjEsMTc5NjI1NjAwMAZ8Y2xKa0FhQmJDYw/clash"

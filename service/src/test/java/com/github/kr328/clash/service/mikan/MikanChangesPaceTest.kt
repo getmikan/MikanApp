@@ -157,6 +157,27 @@ class MikanChangesPaceTest {
     }
 
     @Test
+    fun aMillisecondCounterIsReadWhole() {
+        // The panel's counter is a clock in milliseconds: 13 digits today, up to 19 (int64).
+        assertEquals(MikanChangesVersion(1796256000123, "0f9e8d7c6b5a4932"), MikanChangesVersion.parse("1796256000123.0f9e8d7c6b5a4932"))
+        assertEquals(MikanChangesVersion(Long.MAX_VALUE, "0f9e8d7c6b5a4932"), MikanChangesVersion.parse("9223372036854775807.0f9e8d7c6b5a4932"))
+        // Past int64 the panel reads none either (serve.ParseConnVersion): compared as it is.
+        assertNull(MikanChangesVersion.parse("9223372036854775808.0f9e8d7c6b5a4932"))
+        assertNull(MikanChangesVersion.parse("10000000000000000000.0f9e8d7c6b5a4932"))
+    }
+
+    @Test
+    fun millisecondCountersCompareAsNumbersAndGoBackWhole() {
+        val pace = MikanChangesPace()
+        val before = "9999999999999.0f9e8d7c6b5a4932"
+        // A counter of one digit more is newer, though "1…" sorts before "9…" as text.
+        assertNotNull(pace.refresh("10000000000000.2222222222222222", before = before, announced = "9999999999999.1111111111111111"))
+        // The next since is the quiet answer's version, whole.
+        pace.unchanged(30, "9223372036854775807.2222222222222222", before)
+        assertEquals("9223372036854775807.2222222222222222", pace.since(before))
+    }
+
+    @Test
     fun threeFailuresRefreshOnceThenAtMostEvery30Min() {
         val pace = MikanChangesPace()
         assertFalse(pace.failed(0).refresh)
