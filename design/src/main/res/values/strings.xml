@@ -1688,7 +1688,7 @@ Password: %4$s</string>
     <string name="mikan_report">Report a problem</string>
     <string name="mikan_report_hint">What happened?</string>
     <string name="mikan_report_logs">Attach the app\'s logs</string>
-    <string name="mikan_report_logs_note">Links, keys, passwords and identifiers are removed from the logs before sending.</string>
+    <string name="mikan_report_logs_note">Links, keys, passwords, identifiers and the addresses and apps of your connections are removed from the logs before sending.</string>
     <string name="mikan_report_logs_show">Show the logs</string>
     <string name="mikan_report_send">Send</string>
     <string name="mikan_report_sending">Sending…</string>

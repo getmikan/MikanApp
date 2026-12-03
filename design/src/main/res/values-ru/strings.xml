@@ -1679,7 +1679,7 @@
     <string name="mikan_report">Сообщить о проблеме</string>
     <string name="mikan_report_hint">Что случилось?</string>
     <string name="mikan_report_logs">Приложить логи приложения</string>
-    <string name="mikan_report_logs_note">Ссылки, ключи, пароли и идентификаторы удаляются из логов перед отправкой.</string>
+    <string name="mikan_report_logs_note">Ссылки, ключи, пароли, идентификаторы, адреса и приложения ваших подключений удаляются из логов перед отправкой.</string>
     <string name="mikan_report_logs_show">Показать логи</string>
     <string name="mikan_report_send">Отправить</string>
     <string name="mikan_report_sending">Отправка…</string>

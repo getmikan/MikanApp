@@ -97,6 +97,84 @@ class MikanReportRedactorTest {
     }
 
     @Test
+    fun aFailedDialKeepsItsProxyRuleTypeAndErrorButNotWhereItWentNorFromWhichApp() {
+        val prefix = "2026-12-03 10:00:00.000 W ClashFest: "
+        assertEquals(
+            "$prefix[TCP] dial 🇳🇱 NL (match DomainSuffix/$mask) $mask --> $mask error: dial tcp $mask: i/o timeout",
+            redact(
+                "$prefix[TCP] dial 🇳🇱 NL (match DomainSuffix/telegram.org) " +
+                    "172.19.0.1:41234(org.telegram.messenger, uid=10234) --> web.telegram.org:443 error: dial tcp 203.0.113.5:443: i/o timeout",
+            ),
+        )
+        // DIRECT: the error names the destination; the sniffed host goes as well.
+        assertEquals(
+            "[TCP] dial DIRECT (match ProcessName/$mask) $mask --> $mask error: dial tcp: lookup $mask: no such host",
+            redact(
+                "[TCP] dial DIRECT (match ProcessName/ru.example.bank) 172.19.0.1:40000(ru.example.bank) " +
+                    "--> 194.54.14.131:443 (online.example.ru) error: dial tcp: lookup online.example.ru: no such host",
+            ),
+        )
+        assertEquals(
+            "[UDP] dial NL $mask --> $mask error: connect: connection refused",
+            redact("[UDP] dial NL [fd00::2]:5353(uid=10111) --> [2001:db8::1]:443 error: connect: connection refused"),
+        )
+        // A logic rule's payload holds parentheses; a rule without one stays as it is.
+        assertEquals(
+            "[TCP] dial NL (match AND/$mask) $mask --> $mask error: EOF",
+            redact("[TCP] dial NL (match AND/((DomainSuffix,a.example),(Network,TCP))) 10.0.0.2:1234(app.x) --> a.example:443 error: EOF"),
+        )
+        assertEquals(
+            "[TCP] dial DIRECT (match Match/) Mihomo --> $mask error: i/o timeout",
+            redact("[TCP] dial DIRECT (match Match/) Mihomo --> 1.1.1.1:443 error: i/o timeout"),
+        )
+    }
+
+    @Test
+    fun aConnectionKeepsItsRuleTypeAndProxyButNotWhereItWentNorFromWhichApp() {
+        assertEquals(
+            "I Core: [TCP] $mask --> $mask match DomainSuffix($mask) using 🇳🇱 NL[Auto]",
+            redact(
+                "I Core: [TCP] 172.19.0.1:41234(org.telegram.messenger, uid=10234) --> web.telegram.org:443 " +
+                    "match DomainSuffix(telegram.org) using 🇳🇱 NL[Auto]",
+            ),
+        )
+        assertEquals(
+            "[UDP] $mask --> $mask sniffed as quic, match RuleSet($mask) using REJECT, dropped",
+            redact(
+                "[UDP] 172.19.0.1:5000(com.google.android.youtube, uid=10150) --> 142.250.1.1:443 " +
+                    "sniffed as quic, match RuleSet(youtube) using REJECT, dropped",
+            ),
+        )
+        assertEquals(
+            "[TCP] $mask --> $mask doesn't match any rule using DIRECT",
+            redact("[TCP] 172.19.0.1:41234 --> example.org:80 doesn't match any rule using DIRECT"),
+        )
+        assertEquals(
+            "W ClashFest: [UDP] Resolve Ip error: lookup $mask: no such host\n[ICMP] failed to connect to $mask",
+            redact("W ClashFest: [UDP] Resolve Ip error: lookup www.example.com: no such host\n[ICMP] failed to connect to 8.8.4.4"),
+        )
+    }
+
+    @Test
+    fun aDumpedConnectionLosesItsHostAndApp() {
+        assertEquals(
+            "[Metadata] not valid: &constant.Metadata{NetWork:0x0, Host:\"$mask\", Process:\"$mask\", " +
+                "ProcessPath:\"$mask\", SniffHost:\"$mask\"}",
+            redact(
+                "[Metadata] not valid: &constant.Metadata{NetWork:0x0, Host:\"web.telegram.org\", " +
+                    "Process:\"org.telegram.messenger\", ProcessPath:\"/data/app/x\", SniffHost:\"a.example\"}",
+            ),
+        )
+    }
+
+    @Test
+    fun linesOtherThanConnectionsKeepTheirAddresses() {
+        val text = "I Core: [APP] Citrus v1.19.32 started\nW ClashFest: mikan: app/state failed: SocketTimeoutException\n" +
+            "E Core: [DNS] DNSCrypt 9.9.9.9:443: handshake failed"
+        assertEquals(text, redact(text))
+    }
+
+    @Test
     fun leavesPlainWordsAlone() {
         val text = "passing: the test\nauthorize=yes\nbypass: on\ncompassion=1\nkeys: 3\ntokens: 2\nauth required"
         assertEquals(text, redact(text))
@@ -113,7 +191,10 @@ class MikanReportRedactorTest {
         val token = "AbCdEfGhIjKlMnOpQrStUvWx"
         val text = "a\u0007 $token https://h.example/$token?x=1 Authorization: Bearer abc.def\n" +
             "password=\"p w\" uuid: 550e8400-e29b-41d4-a716-446655440000 secret: ''\n" +
-            "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEE\n-----END EC PRIVATE KEY-----\nПривет"
+            "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEE\n-----END EC PRIVATE KEY-----\nПривет\n" +
+            "[TCP] dial NL (match AND/((DomainSuffix,a.example))) 10.0.0.2:1234(app.x, uid=1) --> a.example:443 (b.example) " +
+            "error: lookup b.example\n" +
+            "[TCP] 10.0.0.2:1234(app.x) --> [2001:db8::1]:443 match GeoIP(ru) using NL Host:\"a.example\""
         val once = redact(text, token)
         assertEquals(once, redact(once, token))
     }

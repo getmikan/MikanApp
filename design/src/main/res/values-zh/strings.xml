@@ -1608,7 +1608,7 @@
     <string name="mikan_report">报告问题</string>
     <string name="mikan_report_hint">发生了什么？</string>
     <string name="mikan_report_logs">附加应用日志</string>
-    <string name="mikan_report_logs_note">发送前会从日志中删除链接、密钥、密码和标识符。</string>
+    <string name="mikan_report_logs_note">发送前会从日志中删除链接、密钥、密码、标识符，以及连接的地址和发起连接的应用。</string>
     <string name="mikan_report_logs_show">显示日志</string>
     <string name="mikan_report_send">发送</string>
     <string name="mikan_report_sending">正在发送…</string>

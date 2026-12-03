@@ -8,8 +8,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * What a problem report's logs lose before they leave the device (mikan #303 item 4): the
- * subscriptions' links and tokens, keys, passwords and identifiers. The panel cleans a report
- * again when it comes (contract §5.2); this keeps them off the network in the first place.
+ * subscriptions' links and tokens, keys, passwords and identifiers, and the addresses and apps of
+ * the device's connections. The panel cleans a report again when it comes (contract §5.2), but not
+ * of the last two; this keeps all of them off the network in the first place.
  */
 object MikanReportRedactor {
     const val MASK = "•••"
@@ -46,7 +47,8 @@ object MikanReportRedactor {
      * [text] with these replaced by [MASK], in this order: control characters other than line
      * breaks and tabs dropped; each of [secrets] (6 characters or more) as it is, the longest
      * first; private key blocks; `Bearer` tokens; links; the values of password, key, token and
-     * identifier fields; UUIDs. Pure, and the same when applied again.
+     * identifier fields; UUIDs; the addresses and apps of the core's connection lines
+     * ([MikanReportConnections]). Pure, and the same when applied again.
      */
     fun redact(text: String, secrets: Collection<String>): String {
         var s = dropControls(text)
@@ -61,7 +63,8 @@ object MikanReportRedactor {
             val (quote, key, separator, value) = m.destructured
             quote + key + quote + separator + maskValue(value)
         }
-        return uuid.replace(s, MASK)
+        s = uuid.replace(s, MASK)
+        return MikanReportConnections.mask(s, MASK)
     }
 
     /**

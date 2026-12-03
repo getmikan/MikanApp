@@ -31,7 +31,7 @@ With a subscription from a mikan panel the app does more. All of it goes only to
 - **Server changes.** While the VPN and the screen are on, the app asks the panel every 20 to 30 seconds whether the servers of your subscription changed, and downloads the subscription again when they did. With the screen off it does not ask. It stops when you turn off Settings → App → Subscription updates → "Update subscriptions automatically".
 - **Reachability reports.** After a latency test, and when the core reports a failed connection, the app tells the panel which of the panel's servers answered and how fast. It adds the mobile operator (code and name) and the country of the network; on Wi-Fi, only the country. The report holds none of your IP addresses, no device identifiers and nothing about the sites and apps you use. Turn it off in Settings → App → Subscription updates → "Report server reachability"; it is on by default.
 - **Account screen.** It asks the panel for the balance, term, traffic, plan and devices of your subscription, and unbinds a device only when you ask.
-- **Report a problem.** It sends the text you write and, if you leave the logs switch on, the app's recent logs with links, keys, passwords and identifiers removed. Nothing is sent until you tap the send button.
+- **Report a problem.** It sends the text you write and, if you leave the logs switch on, the app's recent logs with links, keys, passwords, identifiers and the addresses and apps of your connections removed. Nothing is sent until you tap the send button.
 
 ## Permissions
 

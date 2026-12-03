@@ -19,13 +19,20 @@ import kotlinx.coroutines.withContext
 /**
  * The logs a problem report carries (mikan #303 item 4): the app's own lines of the Android log
  * (both processes, the core's warnings and errors among them) and the newest log recording of the
- * last day, merged by time and redacted ([collect]), then cut to what the panel takes ([fit]).
+ * last day, without debug lines, merged by time and redacted ([collect]), then cut to what the
+ * panel takes ([fit]).
  */
 object MikanReportLogs {
     internal data class Entry(val atMillis: Long, val priority: Char, val tag: String, val message: String)
 
     /** The recording holds the core's own log: its lines go under this tag. */
     private const val RECORDING_TAG = "Core"
+
+    /**
+     * The tag of the app's log and of the core's lines in the Android log. Its debug lines stay
+     * out of a report, as do the recording's: there the core names every site it looks up.
+     */
+    private const val LOG_TAG = "ClashFest"
 
     private const val RECORDING_MAX_AGE_MILLIS = 24 * 60 * 60 * 1000L
 
@@ -40,7 +47,7 @@ object MikanReportLogs {
 
     /** The logs as the user sees them and the report sends them, before [fit]. Runs on IO. */
     suspend fun collect(context: Context): String = withContext(Dispatchers.IO) {
-        val app = LogcatDump.read(LogcatDump.APP_TAGS.map { "$it:V" })
+        val app = LogcatDump.read(LogcatDump.APP_TAGS.map { if (it == LOG_TAG) "$it:I" else "$it:V" })
             .map { Entry(it.epochMillis, it.priority, it.tag, it.message) }
         val entries = (app + readRecording(context, System.currentTimeMillis()))
             .sortedBy { it.atMillis }
@@ -138,7 +145,9 @@ object MikanReportLogs {
         } catch (e: IndexOutOfBoundsException) { // a line cut short
             return unreadable(e)
         }
-        return messages.takeLast(MAX_LINES).map { Entry(it.time.time, it.level.letter, RECORDING_TAG, it.message) }
+        return messages.filter { it.level != LogMessage.Level.Debug }
+            .takeLast(MAX_LINES)
+            .map { Entry(it.time.time, it.level.letter, RECORDING_TAG, it.message) }
     }
 
     private fun unreadable(e: Exception): List<Entry> {
