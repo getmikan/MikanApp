@@ -9,6 +9,7 @@ import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.*
 import com.github.kr328.clash.service.data.Selection
 import com.github.kr328.clash.service.data.SelectionDao
+import com.github.kr328.clash.service.mikan.MikanReach
 import com.github.kr328.clash.service.model.RequestHistoryRepository
 import com.github.kr328.clash.service.model.RequestHistorySnapshot
 import com.github.kr328.clash.service.remote.IClashManager
@@ -174,12 +175,14 @@ class ClashManager(private val context: Context) : IClashManager,
         // crashed activity must not kill the whole health-check pipeline.
         val finalErr: String? = runCatching {
             Clash.healthCheckPerProxy(group, testUrl) { name, ms, err ->
+                MikanReach.onDelay(name, ms, err, testUrl)
                 runCatching { observer.onDelay(group, name, ms, err) }
             }.await()
             null
         }.getOrElse { e ->
             e.message ?: e::class.simpleName ?: "unknown"
         }
+        MikanReach.onTestDone()
         runCatching { observer.onComplete(finalErr) }
     }
 
@@ -191,6 +194,7 @@ class ClashManager(private val context: Context) : IClashManager,
     ) {
         val finalErr: String? = runCatching {
             Clash.healthCheckProxy(group, proxy, testUrl) { name, ms, err ->
+                MikanReach.onDelay(name, ms, err, testUrl)
                 runCatching { observer.onDelay(group, name, ms, err) }
                     .onFailure { e -> Log.w("ClashManager.healthCheckProxy: observer.onDelay failed", e) }
             }.await()
@@ -198,6 +202,7 @@ class ClashManager(private val context: Context) : IClashManager,
         }.getOrElse { e ->
             e.message ?: e::class.simpleName ?: "unknown"
         }
+        MikanReach.onTestDone()
         runCatching { observer.onComplete(finalErr) }
     }
 

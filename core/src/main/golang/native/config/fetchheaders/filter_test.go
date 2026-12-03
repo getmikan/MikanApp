@@ -3,6 +3,7 @@ package fetchheaders
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestFilterPersistsOnlyConsumerAllowlist(t *testing.T) {
@@ -87,5 +88,55 @@ func TestFilterPersistsMikanGroupsHeader(t *testing.T) {
 	want := map[string]string{"x-mikan-groups": "base64:eyJ2IjoxLCJncm91cHMiOltdfQ=="}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("server groups header not persisted: %#v", got)
+	}
+}
+
+// The connections' version of the last download is what GET app/changes compares (mikan #303):
+// the snapshot is the only place the app keeps it. Other X-Mikan-* headers stay out.
+func TestFilterPersistsMikanConnHeader(t *testing.T) {
+	got := Filter(map[string][]string{
+		"X-Mikan-Conn":  {"1043.0f9e8d7c6b5a4932"},
+		"X-Mikan-Other": {"unknown"},
+	})
+
+	want := map[string]string{"x-mikan-conn": "1043.0f9e8d7c6b5a4932"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("connections' version header not persisted: %#v", got)
+	}
+}
+
+// A mikan panel's POST app/reach takes the time of the profile the app checked: the Date of the
+// answer that brought it, the panel's clock, which the snapshot keeps as IMF-fixdate.
+func TestWithDateKeepsTheAnswersDate(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 3, 10, 0, 7, 0, time.UTC)
+	for _, date := range []string{
+		"Thu, 03 Dec 2026 09:58:12 GMT",
+		"Thursday, 03-Dec-26 09:58:12 GMT", // RFC 850
+		"Thu Dec  3 09:58:12 2026",         // asctime
+	} {
+		header := map[string][]string{"Date": {date}, "X-Mikan-Conn": {"1796256000123.0f9e8d7c6b5a4932"}}
+		got := Filter(WithDate(header, fetchedAt))
+		want := map[string]string{"date": "Thu, 03 Dec 2026 09:58:12 GMT", "x-mikan-conn": "1796256000123.0f9e8d7c6b5a4932"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("Date %q kept as %#v", date, got)
+		}
+		if !reflect.DeepEqual(header["Date"], []string{date}) {
+			t.Fatalf("the answer's own headers changed: %#v", header)
+		}
+	}
+}
+
+// Without a Date it can read, the snapshot keeps when the download began, by the device's clock.
+func TestWithDateFallsBackToTheFetch(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 3, 13, 0, 7, 0, time.FixedZone("MSK", 3*3600))
+	for _, header := range []map[string][]string{
+		nil,
+		{"Subscription-Userinfo": {"upload=1"}},
+		{"Date": {"yesterday"}},
+		{"Date": {}},
+	} {
+		if got := Filter(WithDate(header, fetchedAt))["date"]; got != "Thu, 03 Dec 2026 10:00:07 GMT" {
+			t.Fatalf("%#v kept as %q", header, got)
+		}
 	}
 }

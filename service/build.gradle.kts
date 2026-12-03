@@ -26,6 +26,8 @@ dependencies {
     testImplementation(kotlin("test"))
     // Real org.json for JVM unit tests (android.jar's is stubbed under isReturnDefaultValues).
     testImplementation("org.json:json:20240303")
+    // A local HTTP server for the mikan panel client's tests (service/mikan): no network.
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
 android {

@@ -18,8 +18,8 @@ import (
 
 	"cfa/native/app"
 
-	"github.com/metacubex/mihomo/component/dialer"
 	"cfa/native/config/fetchheaders"
+	"github.com/metacubex/mihomo/component/dialer"
 
 	clashHttp "github.com/metacubex/mihomo/component/http"
 	"github.com/metacubex/mihomo/config"
@@ -344,6 +344,7 @@ func FetchAndValid(
 
 		reportStatus(string(bytes))
 
+		fetchedAt := time.Now()
 		header, err := fetch(parsed, configPath, subscriptionFetchTimeout, true, route{viaProxy: viaProxy, fallback: true})
 		if err != nil {
 			// Keep the refusal's headers: a panel answers "expired plan" / "device limit reached"
@@ -365,7 +366,8 @@ func FetchAndValid(
 			return err
 		}
 
-		writeFetchHeaders(path, header)
+		// The profile keeps when it was made: its answer's Date, else when its download began.
+		writeFetchHeaders(path, fetchheaders.WithDate(header, fetchedAt))
 	}
 
 	// Terminate age encryption at the door: unlike upstream CMFA (where

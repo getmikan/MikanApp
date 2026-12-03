@@ -21,7 +21,8 @@ fetch. Stable SHA-256 id, non-secret.
 | `x-ver-os` | Android release (e.g. `15`) |
 | `x-device-model` | Manufacturer + model |
 | `x-app-version` | App `versionName` |
-| `x-mikan-features` | `groups`: the mikan panel extensions the app shows (§2.3). A mikan panel sends them only to a request that carries this; others ignore it. |
+| `x-mikan-features` | `groups, conn`: the mikan panel extensions the app shows (§2.3). A mikan panel sends them only to a request that carries this; others ignore it. |
+| `x-mikan-app` | `mikan/<versionName>` (lowercase, cut at the first character outside `[0-9a-z.+-]`, at most 32; `mikan/0` when it does not start with a digit). A mikan panel serves an app that names itself the profile of a Citrus core (mihomo 1.19.32 or newer) whatever the User-Agent says, and opens its app endpoints (`<subscription link>/app/…`) to it. Sent on every request to the subscription's host, the app endpoints included (`service/mikan/MikanHttpApi`), with the same User-Agent and device headers as the download. |
 | `User-Agent` | Default `mihomo/<coreVersion> ClashFest/<semver>` (e.g. `mihomo/1.19.32 ClashFest/1.1.1`). The core token leads because Marzban / Remnawave pick the clash-meta format from the first token (`^(clash-verge\|clash[-.]?meta\|flclash\|mihomo)`) and would route a `ClashFest/…`-first UA into their legacy clash branch; it also lets panels such as mikan gate protocols on the core version. When the core was not built from a release tag the token is a bare `mihomo`, never a guessed version. Replaced entirely by the per-profile "User-Agent override". The Kotlin HTTP probes (metadata, brand, name guesser) send the same string; they get the core version from `core.BuildConfig.CORE_TAG`, resolved by Gradle the same way CMake does. |
 
 Attached by: native fetch (Go `openUrl`), OkHttp probes in
@@ -127,6 +128,11 @@ Sent by a mikan panel only to a request with `x-mikan-features` (§1); no `X-Bra
 | Header | Type | Notes |
 |---|---|---|
 | `X-Mikan-Groups` | `base64:` + JSON `{"v":1,…}` | Server groups with traffic of their own: a line per group on the Home card, "Server groups" in the subscription sheet (used of total, packages, reset date, "Buy more traffic" on `profile-web-page-url`), the group's badge and a filter in the node picker, a notice when a group ran out. Full format in [operator-api/headers.md](operator-api/headers.md#x-mikan-groups). |
+| `X-Mikan-Conn` | `<version>.<16 hex>` | The connections' version of this download (`conn` in `x-mikan-features`). Kept in `fetch-headers.json`; while the VPN runs, `GET app/changes?since=<it>` tells the app when the servers of its profile moved, and the app downloads the subscription again. |
+
+Any X-Mikan-* header marks the subscription as a mikan panel's (`service/mikan/MikanPanel`): only then does the app use the panel's app endpoints, and an endpoint that answers 404 is hidden as one the panel does not have. The endpoints live under the subscription link's own path (`<link>/app/<name>`, without the link's query), whatever it is: the link of a panel a client was imported from, `/sub/<token>/clash` say, included.
+
+Every download also keeps its answer's standard `Date` in `fetch-headers.json` (as IMF-fixdate; the start of the download by the device's clock when the answer had none): when the panel made the profile. `POST app/reach` sends it as `profile_at` with the results checked against that profile, so a server the panel changed since counts as stale.
 
 ---
 

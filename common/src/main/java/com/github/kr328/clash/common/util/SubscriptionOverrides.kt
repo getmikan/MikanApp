@@ -69,13 +69,12 @@ object SubscriptionRequestHeaders {
      * Marzban / Remnawave pick the clash-meta output format from the first token
      * rather than the app name. Keep the same leading core token as the native fetch.
      */
-    fun defaultUserAgent(context: Context): String {
-        val ver = try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
-        } catch (_: Exception) {
-            "0"
-        }
-        return buildDefaultUserAgent(ver, coreTag)
+    fun defaultUserAgent(context: Context): String = buildDefaultUserAgent(versionName(context), coreTag)
+
+    private fun versionName(context: Context): String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
+    } catch (_: Exception) {
+        "0"
     }
 
     fun buildDefaultUserAgent(versionName: String, coreTag: String?): String {
@@ -89,18 +88,16 @@ object SubscriptionRequestHeaders {
     }
 
     /**
-     * The extensions of a mikan panel the app shows, asked for on every subscription request:
-     * the server groups ([MikanGroups]). A panel that does not know the header ignores it, and
-     * a mikan panel sends the extensions only to an app that asks, so other apps get nothing new.
+     * Every request to a subscription's host carries the same set: the User-Agent, the device
+     * headers and [MikanRequestHeaders]. The mikan panel's app endpoints rebuild the very profile
+     * the download got from these headers, so they must match the download's header for header.
      */
-    val extensionHeaders: Map<String, String> = mapOf(MikanGroups.FEATURES_HEADER to MikanGroups.FEATURE)
-
     fun build(context: Context, userAgentOverride: String? = null): Map<String, String> {
         val ua = userAgentOverride?.trim().takeUnless { it.isNullOrBlank() } ?: defaultUserAgent(context)
         return LinkedHashMap<String, String>().apply {
             put("User-Agent", ua)
             putAll(SubscriptionDeviceHeaders.headerMap(context))
-            putAll(extensionHeaders)
+            putAll(MikanRequestHeaders.map(versionName(context)))
         }
     }
 
@@ -114,7 +111,7 @@ object SubscriptionRequestHeaders {
     fun toNativeFetchJson(context: Context, userAgentOverride: String? = null): String {
         val map = LinkedHashMap<String, String>().apply {
             putAll(SubscriptionDeviceHeaders.headerMap(context))
-            putAll(extensionHeaders)
+            putAll(MikanRequestHeaders.map(versionName(context)))
             userAgentOverride?.trim()
                 ?.takeIf { it.isNotBlank() }
                 ?.let { put("User-Agent", it) }
