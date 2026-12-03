@@ -1563,6 +1563,9 @@ Password: %4$s</string>
     <string name="subscription_notify_progress_summary">A notification while a subscription updates in the background</string>
     <string name="subscription_in_app_messages_title">Report background updates in the app</string>
     <string name="subscription_in_app_messages_summary">Messages when a scheduled update finished while the app was open. Updates you start yourself are always reported.</string>
+    <!-- mikan panel: reach reports (#304) -->
+    <string name="mikan_reach_reports_title">Report server reachability</string>
+    <string name="mikan_reach_reports_summary">After a latency test, a mikan panel learns which of its servers answered and the operator and country of your network. The report holds no addresses.</string>
     <string name="companion_tv_steps">On your phone, open Mikan and tap + → %1$s → %2$s, then point the camera at this code.</string>
     <string name="companion_tv_qr_off">Turn on remote control to show the pairing code</string>
     <string name="companion_tv_qr_starting">Starting remote control…</string>
@@ -1633,4 +1636,5 @@ Password: %4$s</string>
     <string name="remote_action_update_geo">Update geo databases</string>
     <string name="remote_action_restart_core">Restart core</string>
     <string name="remote_action_healthcheck_all">Check all nodes</string>
+    <!-- mikan panel: account, devices, problem reports (#303) -->
 </resources>

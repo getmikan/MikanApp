@@ -1483,6 +1483,9 @@
     <string name="subscription_notify_progress_summary">订阅在后台更新时显示通知</string>
     <string name="subscription_in_app_messages_title">在应用内提示后台更新</string>
     <string name="subscription_in_app_messages_summary">应用打开时，定时更新完成后显示提示。你自己发起的更新始终会提示。</string>
+    <!-- mikan panel: reach reports (#304) -->
+    <string name="mikan_reach_reports_title">报告服务器可达性</string>
+    <string name="mikan_reach_reports_summary">延迟测试后，mikan 面板会得知它的哪些服务器有响应，以及你所在网络的运营商和国家。报告中不含任何地址。</string>
     <string name="companion_tv_steps">在手机上打开 Mikan，点按 + → %1$s → %2$s，然后用相机对准此二维码。</string>
     <string name="companion_tv_qr_off">开启远程控制以显示配对二维码</string>
     <string name="companion_tv_qr_starting">正在启动远程控制…</string>
@@ -1553,4 +1556,5 @@
     <string name="remote_action_update_geo">更新地理数据库</string>
     <string name="remote_action_restart_core">重启内核</string>
     <string name="remote_action_healthcheck_all">检查所有节点</string>
+    <!-- mikan panel: account, devices, problem reports (#303) -->
 </resources>

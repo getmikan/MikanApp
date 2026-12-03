@@ -170,6 +170,17 @@ class ServiceStore(context: Context) {
     )
 
     /**
+     * Reach reports (mikan #304): after the core's delay tests the app tells a mikan panel how
+     * the servers of its subscription answered, and on which operator's network, never an address
+     * ([com.github.kr328.clash.service.mikan.MikanReach]). Read before every report, so the switch
+     * takes effect at once.
+     */
+    var mikanReachReports by store.boolean(
+        key = "mikan_reach_reports",
+        defaultValue = true
+    )
+
+    /**
      * When true, externally-originated control intents (START/STOP/TOGGLE_CLASH
      * via the exported ExternalControlActivity) are honored. Default false so
      * external apps cannot drive the VPN unless the user explicitly opts in.

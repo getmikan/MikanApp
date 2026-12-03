@@ -89,3 +89,17 @@ func TestFilterPersistsMikanGroupsHeader(t *testing.T) {
 		t.Fatalf("server groups header not persisted: %#v", got)
 	}
 }
+
+// The connections' version of the last download is what GET app/changes compares (mikan #303):
+// the snapshot is the only place the app keeps it. Other X-Mikan-* headers stay out.
+func TestFilterPersistsMikanConnHeader(t *testing.T) {
+	got := Filter(map[string][]string{
+		"X-Mikan-Conn":  {"1043.0f9e8d7c6b5a4932"},
+		"X-Mikan-Other": {"unknown"},
+	})
+
+	want := map[string]string{"x-mikan-conn": "1043.0f9e8d7c6b5a4932"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("connections' version header not persisted: %#v", got)
+	}
+}

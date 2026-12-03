@@ -6,6 +6,8 @@ import android.os.IBinder
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.service.clash.clashRuntime
 import com.github.kr328.clash.service.clash.module.*
+import com.github.kr328.clash.service.mikan.MikanChangesModule
+import com.github.kr328.clash.service.mikan.MikanReachModule
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
 import com.github.kr328.clash.service.util.ProxyPropertyGuard
@@ -38,6 +40,8 @@ class ClashService : BaseService() {
         install(TimeZoneModule(self))
         install(SuspendModule(self))
         install(SpeedWidgetModule(self))
+        install(MikanChangesModule(self))
+        install(MikanReachModule(self))
 
         try {
             config.awaitInitialLoad()

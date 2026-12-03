@@ -8,7 +8,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
  * Server groups with traffic of their own, as a mikan panel sends them in `X-Mikan-Groups`.
- * The app asks for them with `X-Mikan-Features: groups` ([SubscriptionRequestHeaders]); a
+ * The app asks for them with `X-Mikan-Features: groups` ([MikanRequestHeaders]); a
  * panel that does not know the extension sends nothing and the app shows no groups. The
  * value is `base64:` and a JSON object, version 1:
  *
@@ -73,10 +73,6 @@ data class MikanGroups(
     companion object {
         /** The response header, lowercased as `fetch-headers.json` keeps its keys. */
         const val HEADER = "x-mikan-groups"
-
-        /** The request header that lists the extensions the app shows, and this one's token. */
-        const val FEATURES_HEADER = "x-mikan-features"
-        const val FEATURE = "groups"
 
         private const val VERSION = 1
         private const val MAX_GROUPS = 64

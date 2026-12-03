@@ -119,6 +119,13 @@ class AppSettingsDesign(
                 summary = R.string.subscription_in_app_messages_summary,
             )
 
+            switch(
+                value = srvStore::mikanReachReports,
+                icon = R.drawable.ic_speedometer_ping,
+                title = R.string.mikan_reach_reports_title,
+                summary = R.string.mikan_reach_reports_summary,
+            )
+
             category(R.string.interface_)
 
             selectableList(

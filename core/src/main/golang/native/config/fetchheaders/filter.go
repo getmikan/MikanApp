@@ -33,6 +33,9 @@ var allowlist = map[string]struct{}{
 	// A mikan panel's server groups (MikanGroups.kt), sent to the app that asks for them with
 	// X-Mikan-Features: groups.
 	"x-mikan-groups": {},
+	// A mikan panel's connections' version (MikanPanel.kt), sent to the app that asks for it with
+	// X-Mikan-Features: conn; GET app/changes compares it.
+	"x-mikan-conn": {},
 }
 
 func Filter(header map[string][]string) map[string]string {
