@@ -47,7 +47,7 @@ because these existed before our operator API.
 | `profile-update-interval` / `Update-Interval` / `X-Profile-Update-Interval` | integer (hours, 1–720) | Auto-update interval. Coerced to ≥15 min. |
 | `profile-web-page-url` / `Subscription-Web-Page` | URL | "My account" link on the Operator tab / About sheet when the subscription is branded and no `X-Brand-Cabinet-URL` is sent |
 | `support-url` / `Profile-Support-URL` / `Subscription-Support-URL` / `Support` | URL | Surfaces as the support button in the announcement card. **Does NOT activate brand UI on its own.** |
-| `announce` / `Announce` / `Announcement` / `X-Announcement` | string (UTF-8 or `base64:`) | Operator broadcast — home announcement card body. A literal `\n` (two characters) becomes a line break. |
+| `announce` / `Announce` / `Announcement` / `X-Announcement` | string (UTF-8 or `base64:`) | Operator broadcast — home announcement card body (up to five lines; the sheet shows all). A `base64:` value keeps its lines, blank lines and indents; a literal `\n` (two characters) becomes a line break. |
 | `announce-url` / `Announcement-URL` / `X-Announcement-URL` | URL | Tap target for the announcement bar |
 | `share-links` / `X-Share-Links` / `X-Share-Links-Policy` | boolean | **Per-subscription:** hides Share/Copy-link actions and locks URL editing for that profile |
 | `X-Network-Stack` / `Network-Stack` / `X-NetworkStack-enabled` | enum `system`\|`gvisor`\|`mixed`\|`mips`\|`auto` | **Per-subscription:** locks the TUN stack over the user's setting (`auto` = don't lock). Default is `system`. See [operator-api/headers.md](operator-api/headers.md#x-network-stack). |

@@ -9,8 +9,9 @@ import com.github.kr328.clash.design.store.UiStore
 import java.util.UUID
 
 /**
- * The Home announcement card under the connect button: preview line, unread dot (per source
- * subscription) and the full-sheet opener. [message] is the already decoded announcement text.
+ * The Home announcement card under the connect button: the text in its own lines (the layout
+ * shows up to five), unread dot (per source subscription) and the full-sheet opener. [message]
+ * is the already decoded announcement text.
  */
 internal fun bindAnnouncementCard(
     context: Context,
@@ -36,7 +37,7 @@ internal fun bindAnnouncementCard(
         topMargin = (context.resources.displayMetrics.density * if (hasAnnouncement) 16 else 32).toInt()
     }
     if (hasAnnouncement) {
-        binding.mainAnnouncementPreview.text = message.replace('\n', ' ')
+        binding.mainAnnouncementPreview.text = message
 
         val hash = announcementHash(message, announcementUrl, support, sourceName)
         val unread = sourceUuid != null && uiStore.announcementReadHashFor(sourceUuid) != hash

@@ -29,6 +29,41 @@ class SubscriptionMetadataParserTest {
         assertEquals("Plain text", parse("announce" to "Plain text").announcement)
     }
 
+    private fun base64(text: String) =
+        "base64:" + java.util.Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))
+
+    @Test
+    fun base64_announce_keeps_its_lines_blank_lines_and_indents() {
+        // A mikan panel sends the Mikan app its announcement with real line breaks.
+        val text = "тариф: 💻 Премиум\nосталось дней: 28\n\n    продлить: в боте"
+        assertEquals(text, parse("announce" to base64(text)).announcement)
+    }
+
+    @Test
+    fun announce_keeps_the_indent_of_its_first_line() {
+        val text = "   ⚡ акция\nтариф: Премиум"
+        assertEquals(text, parse("announce" to base64(text)).announcement)
+    }
+
+    @Test
+    fun announce_drops_the_blank_lines_around_it() {
+        assertEquals("  Back at 06:00", parse("announce" to base64("\n \n  Back at 06:00 \n\n")).announcement)
+        assertEquals("Back at 06:00", parse("announce" to "\\nBack at 06:00\\n").announcement)
+    }
+
+    @Test
+    fun base64_announce_of_one_line_decodes() {
+        assertEquals("Работы ночью", parse("announce" to base64("Работы ночью")).announcement)
+    }
+
+    @Test
+    fun stored_announcement_decodes_to_itself() {
+        // The Home card decodes the stored text once more, for values stored while still encoded.
+        val text = "   ⚡ акция\n\nтариф: Премиум"
+        assertEquals(text, MaybeBase64.decode(text))
+        assertEquals(text, MaybeBase64.decode(base64(text)))
+    }
+
     @Test
     fun policy_headers_and_web_page_url_parse() {
         val meta = parse(

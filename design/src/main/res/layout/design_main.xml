@@ -460,13 +460,14 @@
                             android:visibility="gone" />
                     </FrameLayout>
 
+                    <!-- Up to five lines, the most a mikan panel sends; the sheet shows a longer one in full. -->
                     <TextView
                         android:id="@+id/main_announcement_preview"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
-                        android:maxLines="1"
+                        android:maxLines="5"
                         android:textAppearance="@style/TextAppearance.App.BodyMedium"
                         android:textColor="?attr/colorOnSurface"
                         tools:text="Plan maintenance scheduled on Sunday" />

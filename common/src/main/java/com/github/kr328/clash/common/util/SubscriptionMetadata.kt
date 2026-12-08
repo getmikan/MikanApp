@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
  * Operator-side metadata advertised through subscription HTTP response headers.
@@ -178,12 +180,12 @@ object SubscriptionMetadataFetcher {
             "profile-update-interval", "Profile-Update-Interval",
             "Update-Interval", "X-Profile-Update-Interval",
         )
-        // Panels ship one-line header values; a literal backslash-n (two characters) is their only
-        // way to ask for a line break, so honour it here rather than rendering it verbatim.
+        // A base64 value carries real line breaks; a plain one-line value asks for one with a
+        // literal backslash-n (two characters), so honour it here rather than rendering it verbatim.
         val announce = header(
             "announce", "Announce", "Announcement",
             "X-Announce", "X-Announcement",
-        )?.let { decodeMaybeBase64(it).replace("\\n", "\n") }
+        )?.let { trimBlankLines(decodeMaybeBase64(it).replace("\\n", "\n")) }
         val announceUrl = header(
             "announce-url", "Announce-URL", "Announcement-URL",
             "X-Announce-URL", "X-Announcement-URL",
@@ -292,31 +294,38 @@ object SubscriptionMetadataFetcher {
 }
 
 /** Public helper so UI layers can lazily decode legacy announcement strings stored before fix. */
+@OptIn(ExperimentalEncodingApi::class)
 object MaybeBase64 {
+    // kotlin.io.encoding rather than android.util.Base64, whose android.jar stub returns null in
+    // JVM unit tests; padding stays optional, as Android's decoder had it.
+    private val base64 = Base64.Default.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
+
+    /** [raw] decoded when it is base64, else as it came; its lines keep their indents, the first line's too. */
     fun decode(raw: String): String {
         var s = raw.trim()
         val prefixed = s.startsWith("base64:", ignoreCase = true)
         if (prefixed) s = s.removePrefix("base64:").removePrefix("BASE64:").trim()
-        if (s.length < 8) return if (prefixed) s else raw.trim()
+        val fallback = if (prefixed) s else trimBlankLines(raw)
+        if (s.length < 8) return fallback
         if (!s.all { it.isLetterOrDigit() || it == '+' || it == '/' || it == '=' || it == '_' || it == '-' }) {
-            return if (prefixed) s else raw.trim()
+            return fallback
         }
         return try {
             val normalized = s.replace('-', '+').replace('_', '/')
-            val decoded = String(
-                android.util.Base64.decode(normalized, android.util.Base64.DEFAULT),
-                Charsets.UTF_8,
-            ).trim()
-            if (decoded.isBlank() || decoded.any { it.code in 0..8 || it.code in 14..31 }) {
-                if (prefixed) s else raw.trim()
-            } else {
-                decoded
-            }
-        } catch (_: Exception) {
-            if (prefixed) s else raw.trim()
+            val decoded = trimBlankLines(base64.decode(normalized).decodeToString())
+            if (decoded.isBlank() || decoded.any { it.code in 0..8 || it.code in 14..31 }) fallback else decoded
+        } catch (_: IllegalArgumentException) {
+            fallback
         }
     }
 }
+
+/**
+ * [text] without the blank lines around it and the spaces after its last line, its line breaks as
+ * `\n`. Unlike trim() it keeps the indent of the first line, as an announcement keeps every indent.
+ */
+private fun trimBlankLines(text: String): String =
+    text.lines().dropWhile { it.isBlank() }.joinToString("\n").trimEnd()
 
 /**
  * Parses `upload=N; download=N; total=N; expire=UNIX` from the `subscription-userinfo`

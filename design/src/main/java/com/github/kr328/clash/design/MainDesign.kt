@@ -294,7 +294,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         withContext(Dispatchers.Main) {
             val message = text
                 ?.takeIf { it.isNotBlank() }
-                ?.let { com.github.kr328.clash.common.util.MaybeBase64.decode(it).trim() }
+                ?.let { com.github.kr328.clash.common.util.MaybeBase64.decode(it) }
                 .orEmpty()
             val announcementUrl = url?.takeIf { it.isNotBlank() }
             val support = supportUrl?.takeIf { it.isNotBlank() }
