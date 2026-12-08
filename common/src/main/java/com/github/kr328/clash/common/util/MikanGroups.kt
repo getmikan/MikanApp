@@ -67,7 +67,8 @@ data class MikanGroups(
     fun groupOf(proxyName: String): Group? = byProxy[proxyName]
 
     private val byProxy: Map<String, Group> by lazy {
-        buildMap { groups.forEach { g -> g.proxies?.forEach { putIfAbsent(it, g) } } }
+        // getOrPut, not Map.putIfAbsent: that one is API 24, and the APK runs from API 23 (Android 6).
+        buildMap { groups.forEach { g -> g.proxies?.forEach { getOrPut(it) { g } } } }
     }
 
     companion object {
