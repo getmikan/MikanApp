@@ -439,8 +439,8 @@ X-Bypass-Preset: ru
 | | |
 |---|---|
 | Type | string (UTF-8 or `base64:`) |
-| Length | No hard cap — keep it to a few lines; the home card shows one line and the sheet the full text |
-| Line breaks | A literal `\n` (two characters) is rendered as a line break; real newlines cannot travel in a header |
+| Length | No hard cap — keep it to a few lines; the home card shows up to five lines and the sheet the full text |
+| Line breaks | A literal `\n` (two characters) is rendered as a line break, the only way to get one into a plain value; a `base64:` value can carry real ones. Blank lines between paragraphs and the indent of every line are kept; blank lines at either end are dropped |
 | Status | **v1** (already parsed) |
 | Applied to | Home announcement card + announcement sheet |
 
