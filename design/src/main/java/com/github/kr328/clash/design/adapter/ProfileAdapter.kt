@@ -727,7 +727,7 @@ class ProfileAdapter(
         val selectedGroup = selectedGroupForSummary(current)
         val selectionSummary = selectedGroup?.let { group ->
             if (compactHomeCard) {
-                formatSelectionSummaryForHome(group)
+                formatSelectionSummaryForHome(current, group)
             } else {
                 formatSelectionSummaryForProfiles(context, current, group)
             }

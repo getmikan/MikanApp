@@ -124,6 +124,10 @@ internal fun ProfileAdapter.sectionName(profile: Profile, groupName: String): St
 internal fun ProfileAdapter.groupTitle(profile: Profile, groupName: String): String =
     sectionName(profile, groupName) ?: displayGroupName(groupName)
 
+/** What a row shows for [proxy]: a section's group among the main group's choices goes by the section's name. */
+internal fun ProfileAdapter.nodeTitle(profile: Profile, proxy: Proxy): String =
+    sectionName(profile, proxy.name) ?: proxy.title.ifBlank { proxy.name }
+
 internal fun ProfileAdapter.selectedGroupForSummary(profile: Profile): String? {
     val groups = groupsForSelectionSummary(profile)
     if (groups.isEmpty()) return null
@@ -146,14 +150,15 @@ internal fun ProfileAdapter.primaryGroupIn(profile: Profile, groups: List<String
     return groups.firstOrNull { groupsMatchKey(it, primary) }
 }
 
-internal fun ProfileAdapter.formatSelectionSummaryForHome(groupName: String): String = displayGroupName(groupName)
+internal fun ProfileAdapter.formatSelectionSummaryForHome(profile: Profile, groupName: String): String =
+    groupTitle(profile, groupName)
 
 internal fun ProfileAdapter.formatSelectionSummaryForProfiles(
     context: Context,
     profile: Profile,
     groupName: String,
 ): String {
-    val groupDisplay = displayGroupName(groupName)
+    val groupDisplay = groupTitle(profile, groupName)
     val selectedProxy = resolvedSelectedProxyName(profile, groupName)
         ?.let(::displayGroupName)
     return if (selectedProxy.isNullOrBlank()) {
@@ -289,8 +294,8 @@ internal fun ProfileAdapter.groupSelectionSummary(profile: Profile, groupName: S
     val pendingChoice = pendingMapValueForGroup(profile.uuid, groupName)?.takeIf { it.isNotBlank() }
     val selectedName = pendingChoice ?: pg?.now
     return selectedName?.takeIf { it.isNotBlank() }?.let { name ->
-        sectionName(profile, name)
-            ?: pg?.proxies?.firstOrNull { it.name == name }?.let { it.title.ifBlank { it.name } }
+        pg?.proxies?.firstOrNull { it.name == name }?.let { nodeTitle(profile, it) }
+            ?: sectionName(profile, name)
             ?: name
     }
 }
@@ -319,14 +324,17 @@ internal fun ProfileAdapter.buildProxyPickerRows(
         val pendingChoice = pendingMapValueForGroup(profile.uuid, groupName)
             ?.takeIf { it.isNotBlank() }
         val effectiveNow = pendingChoice ?: pg.now
+        val groupTitle = groupTitle(profile, groupName)
         // The sections' groups among the main group's choices, in the header's order too.
         val members = sections?.ordered(pg.proxies) { it.name } ?: pg.proxies
         members.mapIndexedNotNull { proxyIndex, proxy ->
             if (shouldHideProxyOption(groupName, proxy)) return@mapIndexedNotNull null
             ProxyPickerRow(
                 groupName = groupName,
+                groupTitle = groupTitle,
                 groupIndex = groupIndex,
                 proxy = proxy,
+                title = nodeTitle(profile, proxy),
                 configIndex = groupIndex * 100_000 + proxyIndex,
                 delayMs = resolveProxyDelay(profile.uuid, proxy),
                 selected = proxy.name.isNotEmpty() && proxy.name == effectiveNow,

@@ -201,11 +201,10 @@ internal fun ProfileAdapter.bindProxyNodeRow(
 
     bindNodeRowAppearance(
         row = row,
-        // A section's group among the main group's members goes by the section's name.
-        title = sectionName(profile, p.name) ?: p.title.ifBlank { p.name },
+        title = pickerRow.title,
         type = p.type,
         subtitle = p.subtitle,
-        groupLabel = groupTitle(profile, groupName),
+        groupLabel = pickerRow.groupTitle,
         showGroupInSubtitle = showGroupInSubtitle,
         serverGroup = if (p.type.group) null else serverGroupsByProfile[profile.uuid]?.groups?.groupOf(p.name),
     ) { transportInfoByProfile[profile.uuid]?.get(p.name) }
