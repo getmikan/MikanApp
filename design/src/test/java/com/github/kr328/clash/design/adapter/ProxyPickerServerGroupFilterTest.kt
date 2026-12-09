@@ -7,8 +7,10 @@ import kotlin.test.assertEquals
 class ProxyPickerServerGroupFilterTest {
     private fun row(groupIndex: Int, name: String, configIndex: Int) = ProxyPickerRow(
         groupName = "group$groupIndex",
+        groupTitle = "group$groupIndex",
         groupIndex = groupIndex,
         proxy = Proxy(name, name, "", Proxy.Type.Vless, -1),
+        title = name,
         configIndex = configIndex,
         delayMs = -1,
         selected = false,

@@ -277,7 +277,7 @@ internal class RemoteProxyPickerSheet(
             title = item.name,
             type = item.type,
             subtitle = "",
-            groupName = item.group,
+            groupLabel = displayGroupName(item.group),
             showGroupInSubtitle = false,
         ) { null }
         val capsule = row.findViewById<View>(R.id.latency_capsule)

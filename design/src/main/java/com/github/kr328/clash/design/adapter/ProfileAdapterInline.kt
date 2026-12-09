@@ -67,6 +67,7 @@ internal fun ProfileAdapter.renderInlineProxyList(
                 PickerItem.Header(
                     groupIndex = index,
                     groupName = groupName,
+                    title = groupTitle(profile, groupName),
                     summary = groupSelectionSummary(profile, groupName),
                     count = groupRows.size,
                     expanded = expanded,

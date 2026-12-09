@@ -20,6 +20,8 @@ import com.github.kr328.clash.service.branding.BrandNotificationChrome
 import com.github.kr328.clash.service.branding.BrandStore
 import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.store.ServiceStore
+import com.github.kr328.clash.service.util.ProfileServerSections
+import com.github.kr328.clash.service.util.importedDir
 import java.io.File
 import java.util.UUID
 
@@ -30,7 +32,9 @@ import java.util.UUID
  * - title: operator brand name when the active subscription is branded, else the profile name;
  * - accent colour and large icon from the brand manifest / cached logo file;
  * - the node the traffic currently leaves through (leaf of the operator's
- *   `X-Brand-Primary-Proxy-Group`, else of the first selector, or of GLOBAL in Global mode) — resolved from the engine, never per tick: on PROFILE_LOADED, on a selector
+ *   `X-Brand-Primary-Proxy-Group`, else of a mikan panel's main group of its sections
+ *   (`X-Mikan-Sections`), else of the first selector, or of GLOBAL in Global mode) — resolved
+ *   from the engine, never per tick: on PROFILE_LOADED, on a selector
  *   patch ([Intents.ACTION_PROXY_SELECTION_CHANGED]) and on screen-on, so auto-group flips show
  *   up at the latest when the user next looks at the phone;
  * - days left, from the imported profile's `expire` (one Room read per profile load);
@@ -50,6 +54,8 @@ class ClashNotificationPresenter(private val service: Service) {
     private var daysLeft: Int? = null
     private var currentNode: String? = null
     private var primaryProxyGroup: String? = null
+    /** A mikan panel's main group (X-Mikan-Sections): its sections' servers carry traffic through it. */
+    private var sectionsMainGroup: String? = null
 
     /** Cheap identity of the non-traffic state; changes whenever a rebuild is warranted. */
     val snapshot: String
@@ -62,6 +68,7 @@ class ClashNotificationPresenter(private val service: Service) {
         profileUuid = uuid
         if (uuid == null) {
             primaryProxyGroup = null
+            sectionsMainGroup = null
             brandName = null
             accentColor = null
             setLargeIcon(null)
@@ -73,6 +80,7 @@ class ClashNotificationPresenter(private val service: Service) {
         primaryProxyGroup = runCatching { BrandStore(service).manifestFor(uuid).primaryProxyGroup }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
+        sectionsMainGroup = ProfileServerSections.read(service.importedDir.resolve(uuid.toString()))?.main
 
         val chrome = BrandNotificationChrome.forProfile(service, uuid)
         brandName = chrome.name
@@ -108,6 +116,8 @@ class ClashNotificationPresenter(private val service: Service) {
             // Unfiltered list: the operator may point at a url-test/fallback group, which the
             // selectable-only [names] drops.
             primaryProxyGroup?.takeIf { it in names || it in Clash.queryGroupNames(false) }
+                // Wherever the profile lists it, not only as its first group.
+                ?: sectionsMainGroup?.takeIf { it in names }
                 ?: names.firstOrNull()
                 ?: return null
         }

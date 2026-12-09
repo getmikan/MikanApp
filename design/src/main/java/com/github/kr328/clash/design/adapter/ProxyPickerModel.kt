@@ -31,6 +31,8 @@ internal sealed class PickerItem {
     data class Header(
         val groupIndex: Int,
         val groupName: String,
+        /** What the header shows for the group ([groupTitle]). */
+        val title: String,
         val summary: String?,
         val count: Int,
         val expanded: Boolean,
@@ -42,8 +44,12 @@ internal sealed class PickerItem {
 
 internal data class ProxyPickerRow(
     val groupName: String,
+    /** What the picker calls the group ([groupTitle]). */
+    val groupTitle: String,
     val groupIndex: Int,
     val proxy: Proxy,
+    /** What the row shows for the node ([nodeTitle]). */
+    val title: String,
     val configIndex: Int,
     val delayMs: Int,
     val selected: Boolean,
@@ -119,9 +125,10 @@ internal fun applyProxyPickerControls(
         .filter { row ->
             normalizedQuery.isBlank() ||
                 row.proxy.name.contains(normalizedQuery, ignoreCase = true) ||
+                row.title.contains(normalizedQuery, ignoreCase = true) ||
                 row.proxy.title.contains(normalizedQuery, ignoreCase = true) ||
                 row.groupName.contains(normalizedQuery, ignoreCase = true) ||
-                displayGroupName(row.groupName).contains(normalizedQuery, ignoreCase = true) ||
+                row.groupTitle.contains(normalizedQuery, ignoreCase = true) ||
                 row.provider?.contains(normalizedQuery, ignoreCase = true) == true
         }
         .filter { row ->
@@ -151,14 +158,12 @@ internal fun applyProxyPickerControls(
         ProxyPickerSort.Delay -> filtered.sortedWith(
             compareBy<ProxyPickerRow> { if (it.delayMs >= 0) 0 else 1 }
                 .thenBy { if (it.delayMs >= 0) it.delayMs else Int.MAX_VALUE }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) { displayGroupName(it.groupName) }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.proxy.title.ifBlank { it.proxy.name } },
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.groupTitle }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
         )
         ProxyPickerSort.Name -> filtered.sortedWith(
-            compareBy<ProxyPickerRow, String>(String.CASE_INSENSITIVE_ORDER) { row ->
-                row.proxy.title.ifBlank { row.proxy.name }
-            }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) { displayGroupName(it.groupName) }
+            compareBy<ProxyPickerRow, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.groupTitle }
                 .thenBy { it.configIndex },
         )
     }

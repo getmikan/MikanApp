@@ -40,6 +40,10 @@ var allowlist = map[string]struct{}{
 	// A mikan panel's connections' version (MikanPanel.kt), sent to the app that asks for it with
 	// X-Mikan-Features: conn; GET app/changes compares it.
 	"x-mikan-conn": {},
+	// A mikan panel's server sections (MikanSections.kt): their groups' order and names in the
+	// picker, and the main group a pick in one of them points there. Sent to the app that asks for
+	// them with X-Mikan-Features: sections.
+	"x-mikan-sections": {},
 	// When the profile was made, by the panel's clock (WithDate): a mikan panel's POST app/reach
 	// takes it as the time of the profile the app checked (MikanPanel.kt).
 	"date": {},

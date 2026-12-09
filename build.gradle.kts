@@ -74,7 +74,7 @@ subprojects {
 
             versionName = "0.2.1"
             // Keep Android's update counter increasing when resetting the fork's display version.
-            versionCode = 10201031
+            versionCode = 10201032
 
             resValue("string", "release_name", "v$versionName")
             resValue("integer", "release_code", "$versionCode")

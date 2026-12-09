@@ -25,11 +25,11 @@ class MikanRequestHeadersTest {
     }
 
     @Test
-    fun featuresListGroupsAndConn() {
+    fun featuresListGroupsConnAndSections() {
         val map = MikanRequestHeaders.map("0.2.0")
         assertEquals("mikan/0.2.0", map[MikanRequestHeaders.APP])
         // wantsFeature: comma-separated, each trimmed, any case.
         val features = map.getValue(MikanRequestHeaders.FEATURES).split(",").map { it.trim() }
-        assertEquals(listOf("groups", "conn"), features)
+        assertEquals(listOf("groups", "conn", "sections"), features)
     }
 }

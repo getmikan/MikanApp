@@ -14,9 +14,11 @@ import com.github.kr328.clash.service.mikan.MikanEndpoint
 import com.github.kr328.clash.service.mikan.MikanPanel
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.util.ProfileServerGroups
+import com.github.kr328.clash.service.util.ProfileServerSections
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.util.withClash
 import com.github.kr328.clash.util.withProfile
+import java.io.File
 import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -46,10 +48,10 @@ internal class MainDashboardFetcher(
     private fun downloadedSubscriptions(profiles: List<Profile>): Sequence<Profile> =
         profiles.asSequence().filter { it.imported && it.type == Profile.Type.Url }
 
-    /** The server groups of each downloaded subscription (a mikan panel's), from its last download. */
-    private fun serverGroupsOf(profiles: List<Profile>): Map<UUID, ProfileServerGroups> =
+    /** What [read] finds in the last download of each downloaded subscription: a mikan panel's headers. */
+    private fun <T : Any> fromLastDownloads(profiles: List<Profile>, read: (File) -> T?): Map<UUID, T> =
         downloadedSubscriptions(profiles)
-            .mapNotNull { p -> ProfileServerGroups.read(activity.importedDir.resolve(p.uuid.toString()))?.let { p.uuid to it } }
+            .mapNotNull { p -> read(activity.importedDir.resolve(p.uuid.toString()))?.let { p.uuid to it } }
             .toMap()
 
     /** The downloaded subscriptions of a mikan panel with app endpoints: their sheet offers the account (#303). */
@@ -152,8 +154,14 @@ internal class MainDashboardFetcher(
         val profiles = withProfile { queryAll() }
         setProfileName(active?.name ?: status.currentProfile)
         // Before the profiles: the Home card renders with them, groups and all.
-        val (serverGroups, mikanPanels) = withContext(Dispatchers.IO) { serverGroupsOf(profiles) to mikanPanelsOf(profiles) }
-        setServerGroups(serverGroups)
+        val (serverGroups, serverSections, mikanPanels) = withContext(Dispatchers.IO) {
+            Triple(
+                fromLastDownloads(profiles) { ProfileServerGroups.read(it) },
+                fromLastDownloads(profiles) { ProfileServerSections.read(it) },
+                mikanPanelsOf(profiles),
+            )
+        }
+        setServerGroupsAndSections(serverGroups, serverSections)
         setMikanPanels(mikanPanels)
         patchProfiles(profiles)
         if (currentTab == MainDesign.MainTab.Routing) requests.trySend(MainDesign.Request.RefreshRouting)
@@ -199,21 +207,7 @@ internal class MainDashboardFetcher(
         if (!running || activeUuid == null || proxyNames.isEmpty()) {
             clearProxyDetails()
         } else {
-            // After connect the Home "Node" row needs the active profile's summary group's live
-            // `now`, but nothing queries it until the user opens the picker — so it stayed blank for
-            // seconds. Prime just that one group (O-07-safe: a single query, not a blanket warmup),
-            // and only when it isn't already cached, so this is effectively one-shot per connect
-            // rather than a per-refresh engine hit.
-            val summaryGroup = active?.let { summaryGroupFor(it) }
-            if (!summaryGroup.isNullOrBlank() && !hasLiveDetailForGroup(summaryGroup)) {
-                val primed = probe.refreshRuntimeGroupDetails(setOf(summaryGroup))
-                if (primed.isNotEmpty()) {
-                    patchProxyDetails(primed)
-                    // The Home node row was already bound above with empty details; re-render it now
-                    // that the summary group's `now` is loaded so it fills without user interaction.
-                    patchProfiles(profiles)
-                }
-            }
+            active?.let { primeSummaryGroups(it, profiles) }
         }
         syncThemeToggleIcon(uiStore.darkMode)
 
@@ -222,6 +216,32 @@ internal class MainDashboardFetcher(
             activeProfileUuid = activeUuid,
             proxyNames = proxyNames,
         )
+    }
+
+    /**
+     * After connect the Home "Node" row needs the active profile's summary group's live `now`, but
+     * nothing queries it until the user opens the picker — so it stayed blank for seconds. Prime
+     * just that group (O-07-safe: a single query, not a blanket warmup), and the section's group of
+     * a mikan panel it points at, whose server the row names. Only what isn't cached yet, so this
+     * is effectively one-shot per connect rather than a per-refresh engine hit.
+     */
+    private suspend fun MainDesign.primeSummaryGroups(active: Profile, profiles: List<Profile>) {
+        val summaryGroup = summaryGroupFor(active)?.takeIf { it.isNotBlank() } ?: return
+        val primedSummary = primeLiveDetail(summaryGroup)
+        // Asked after the summary group's detail landed: its `now` names the section's group.
+        val primedSection = sectionGroupBehind(active, summaryGroup)?.let { primeLiveDetail(it) } == true
+        // The Home node row was already bound with empty details; re-render it now that the
+        // summary's `now` is loaded so it fills without user interaction.
+        if (primedSummary || primedSection) patchProfiles(profiles)
+    }
+
+    /** Loads [group]'s live detail unless it is cached; true when it landed. */
+    private suspend fun MainDesign.primeLiveDetail(group: String): Boolean {
+        if (hasLiveDetailForGroup(group)) return false
+        val primed = probe.refreshRuntimeGroupDetails(setOf(group))
+        if (primed.isEmpty()) return false
+        patchProxyDetails(primed)
+        return true
     }
 
     private suspend fun MainDesign.fetchVisibleGroup(profile: Profile, group: String) {

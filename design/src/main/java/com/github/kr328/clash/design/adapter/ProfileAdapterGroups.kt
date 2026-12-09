@@ -29,7 +29,11 @@ internal fun ProfileAdapter.useEngineFor(profile: Profile): Boolean =
         profile.uuid == activeProfileUuid &&
         proxyGroupNames.isNotEmpty()
 
-internal fun ProfileAdapter.effectiveGroupsForProfile(profile: Profile): List<String> {
+/** The picker's groups of [profile]; a mikan panel's sections' groups in the order of its header. */
+internal fun ProfileAdapter.effectiveGroupsForProfile(profile: Profile): List<String> =
+    inSectionOrder(profile, groupsInConfigOrder(profile))
+
+private fun ProfileAdapter.groupsInConfigOrder(profile: Profile): List<String> {
     if (profile.uuid !in expandedUuids || !profile.imported) {
         return emptyList()
     }
@@ -100,12 +104,29 @@ internal fun ProfileAdapter.effectiveGroupsForProfile(profile: Profile): List<St
 
 internal fun ProfileAdapter.groupsForSelectionSummary(profile: Profile): List<String> {
     if (!profile.imported) return emptyList()
-    return if (useEngineFor(profile)) {
+    val groups = if (useEngineFor(profile)) {
         proxyGroupNames
     } else {
         offlinePreviewByProfile[profile.uuid]?.keys?.toList().orEmpty()
     }
+    // The picker's order: selectedGroupIndex is an index into both lists.
+    return inSectionOrder(profile, groups)
 }
+
+private fun ProfileAdapter.inSectionOrder(profile: Profile, groups: List<String>): List<String> =
+    serverSectionsByProfile[profile.uuid]?.ordered(groups) ?: groups
+
+/** The section's name when [groupName] is the group of a mikan panel's section of [profile]; null otherwise. */
+internal fun ProfileAdapter.sectionName(profile: Profile, groupName: String): String? =
+    serverSectionsByProfile[profile.uuid]?.sectionOf(groupName)?.name
+
+/** What the picker calls [groupName]: a section's group goes by the section's name. */
+internal fun ProfileAdapter.groupTitle(profile: Profile, groupName: String): String =
+    sectionName(profile, groupName) ?: displayGroupName(groupName)
+
+/** What a row shows for [proxy]: a section's group among the main group's choices goes by the section's name. */
+internal fun ProfileAdapter.nodeTitle(profile: Profile, proxy: Proxy): String =
+    sectionName(profile, proxy.name) ?: proxy.title.ifBlank { proxy.name }
 
 internal fun ProfileAdapter.selectedGroupForSummary(profile: Profile): String? {
     val groups = groupsForSelectionSummary(profile)
@@ -129,14 +150,15 @@ internal fun ProfileAdapter.primaryGroupIn(profile: Profile, groups: List<String
     return groups.firstOrNull { groupsMatchKey(it, primary) }
 }
 
-internal fun ProfileAdapter.formatSelectionSummaryForHome(groupName: String): String = displayGroupName(groupName)
+internal fun ProfileAdapter.formatSelectionSummaryForHome(profile: Profile, groupName: String): String =
+    groupTitle(profile, groupName)
 
 internal fun ProfileAdapter.formatSelectionSummaryForProfiles(
     context: Context,
     profile: Profile,
     groupName: String,
 ): String {
-    val groupDisplay = displayGroupName(groupName)
+    val groupDisplay = groupTitle(profile, groupName)
     val selectedProxy = resolvedSelectedProxyName(profile, groupName)
         ?.let(::displayGroupName)
     return if (selectedProxy.isNullOrBlank()) {
@@ -272,7 +294,9 @@ internal fun ProfileAdapter.groupSelectionSummary(profile: Profile, groupName: S
     val pendingChoice = pendingMapValueForGroup(profile.uuid, groupName)?.takeIf { it.isNotBlank() }
     val selectedName = pendingChoice ?: pg?.now
     return selectedName?.takeIf { it.isNotBlank() }?.let { name ->
-        pg?.proxies?.firstOrNull { it.name == name }?.let { it.title.ifBlank { it.name } } ?: name
+        pg?.proxies?.firstOrNull { it.name == name }?.let { nodeTitle(profile, it) }
+            ?: sectionName(profile, name)
+            ?: name
     }
 }
 
@@ -294,17 +318,23 @@ internal fun ProfileAdapter.buildProxyPickerRows(
     currentGroupIndex: Int,
 ): List<ProxyPickerRow> {
     val selectedIndex = currentGroupIndex.coerceIn(0, groupNames.lastIndex)
+    val sections = serverSectionsByProfile[profile.uuid]
     return groupNames.flatMapIndexed { groupIndex, groupName ->
         val pg = proxyGroupForRow(profile, groupName) ?: return@flatMapIndexed emptyList()
         val pendingChoice = pendingMapValueForGroup(profile.uuid, groupName)
             ?.takeIf { it.isNotBlank() }
         val effectiveNow = pendingChoice ?: pg.now
-        pg.proxies.mapIndexedNotNull { proxyIndex, proxy ->
+        val groupTitle = groupTitle(profile, groupName)
+        // The sections' groups among the main group's choices, in the header's order too.
+        val members = sections?.ordered(pg.proxies) { it.name } ?: pg.proxies
+        members.mapIndexedNotNull { proxyIndex, proxy ->
             if (shouldHideProxyOption(groupName, proxy)) return@mapIndexedNotNull null
             ProxyPickerRow(
                 groupName = groupName,
+                groupTitle = groupTitle,
                 groupIndex = groupIndex,
                 proxy = proxy,
+                title = nodeTitle(profile, proxy),
                 configIndex = groupIndex * 100_000 + proxyIndex,
                 delayMs = resolveProxyDelay(profile.uuid, proxy),
                 selected = proxy.name.isNotEmpty() && proxy.name == effectiveNow,
@@ -399,10 +429,21 @@ internal fun ProfileAdapter.resolvedSelectedProxyName(
         resolvedSelectedProxyName(profile, selected, seen)
             ?.takeIf { it.isNotBlank() }
             ?.let { return it }
+        sectionStartMember(profile, selected)?.let { return it }
     }
 
     return selected
 }
+
+/**
+ * The server a mikan panel's section group uses while its choice is unknown here (never picked
+ * in, live detail not loaded yet), by [com.github.kr328.clash.common.util.MikanSections.startServer].
+ * Null for any other group, which the summaries name as before.
+ */
+private fun ProfileAdapter.sectionStartMember(profile: Profile, groupName: String): String? =
+    serverSectionsByProfile[profile.uuid]?.startServer(groupName) {
+        proxyGroupForRow(profile, groupName)?.proxies?.map { it.name }
+    }
 
 internal fun ProfileAdapter.selectedLooksLikeGroup(profile: Profile, groupName: String, selected: String): Boolean {
     val selectedProxy = proxyGroupForRow(profile, groupName)

@@ -19,6 +19,9 @@ object MikanRequestHeaders {
     /** The connections' version: the answer carries `X-Mikan-Conn`, which `GET app/changes` compares. */
     const val FEATURE_CONN = "conn"
 
+    /** Server sections: the answer carries `X-Mikan-Sections` ([MikanSections]). */
+    const val FEATURE_SECTIONS = "sections"
+
     const val APP_ID = "mikan"
 
     private const val MAX_VERSION = 32
@@ -26,7 +29,7 @@ object MikanRequestHeaders {
 
     fun map(versionName: String): Map<String, String> = linkedMapOf(
         APP to appValue(versionName),
-        FEATURES to "$FEATURE_GROUPS, $FEATURE_CONN",
+        FEATURES to "$FEATURE_GROUPS, $FEATURE_CONN, $FEATURE_SECTIONS",
     )
 
     /**
