@@ -105,6 +105,20 @@ func TestFilterPersistsMikanConnHeader(t *testing.T) {
 	}
 }
 
+// The server sections reach the picker only through the snapshot, as the server groups do: the
+// profile's own download is the one request that carries them.
+func TestFilterPersistsMikanSectionsHeader(t *testing.T) {
+	const sections = "base64:eyJ2IjoxLCJtYWluIjoiVlBOIiwic2VjdGlvbnMiOlt7ImlkIjozLCJuYW1lIjoiRmFzdCIsImdyb3VwIjoiRmFzdCIsInByb3hpZXMiOlsiTkwgVmlzaW9uIl19XX0="
+	got := Filter(map[string][]string{
+		"X-Mikan-Sections": {sections},
+	})
+
+	want := map[string]string{"x-mikan-sections": sections}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("server sections header not persisted: %#v", got)
+	}
+}
+
 // A mikan panel's POST app/reach takes the time of the profile the app checked: the Date of the
 // answer that brought it, the panel's clock, which the snapshot keeps as IMF-fixdate.
 func TestWithDateKeepsTheAnswersDate(t *testing.T) {

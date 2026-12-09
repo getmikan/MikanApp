@@ -2,9 +2,6 @@ package com.github.kr328.clash.common.util
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
  * Server groups with traffic of their own, as a mikan panel sends them in `X-Mikan-Groups`.
@@ -77,23 +74,11 @@ data class MikanGroups(
 
         private const val VERSION = 1
         private const val MAX_GROUPS = 64
-        private const val MAX_NAME = 64
         private const val MAX_PROXIES = 4096
-        private const val MAX_RAW = 64 * 1024
 
-        private val json = Json { ignoreUnknownKeys = true }
-
-        @OptIn(ExperimentalEncodingApi::class)
         fun parse(raw: String?): MikanGroups? {
-            val value = raw?.trim()?.trim('"')?.takeIf { it.isNotEmpty() && it.length <= MAX_RAW } ?: return null
-            val text = when {
-                value.startsWith("{") -> value
-                value.startsWith("base64:", ignoreCase = true) -> runCatching {
-                    Base64.Default.decode(value.substring("base64:".length).trim()).decodeToString()
-                }.getOrNull() ?: return null
-                else -> return null
-            }
-            val wire = runCatching { json.decodeFromString(Wire.serializer(), text) }.getOrNull() ?: return null
+            val text = MikanHeaderValue.decode(raw) ?: return null
+            val wire = runCatching { MikanHeaderValue.json.decodeFromString(Wire.serializer(), text) }.getOrNull() ?: return null
             if (wire.v != VERSION) return null
             val groups = wire.groups.orEmpty().take(MAX_GROUPS).mapNotNull { it.toGroup() }
             return MikanGroups(resetsAt = wire.resetsAt?.takeIf { it > 0L }, groups = groups)
@@ -106,7 +91,7 @@ data class MikanGroups(
                 "main" -> Mode.Main
                 else -> return null // a mode added later: not shown rather than shown wrong
             }
-            val title = cleanName(name) ?: return null
+            val title = MikanHeaderValue.name(name) ?: return null
             val own = mode == Mode.Own
             val limit = limit?.takeIf { own && it >= 0L }
             return Group(
@@ -120,12 +105,6 @@ data class MikanGroups(
                 exhausted = own && state == "exhausted",
                 proxies = proxies?.asSequence()?.filter { it.isNotBlank() }?.take(MAX_PROXIES)?.toList(),
             )
-        }
-
-        private fun cleanName(raw: String): String? {
-            val s = raw.filterNot { it.isISOControl() }.trim()
-            if (s.isEmpty()) return null
-            return if (s.codePointCount(0, s.length) <= MAX_NAME) s else s.substring(0, s.offsetByCodePoints(0, MAX_NAME))
         }
     }
 

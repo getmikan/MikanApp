@@ -1,13 +1,14 @@
 package com.github.kr328.clash.service.mikan
 
 import com.github.kr328.clash.common.util.MikanGroups
+import com.github.kr328.clash.common.util.MikanSections
+import com.github.kr328.clash.service.util.FetchHeadersCache
 import com.github.kr328.clash.service.util.FetchHeadersFile
 import java.io.File
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What a subscription's last download says of its panel (mikan #303 item 1). A mikan panel names
@@ -41,24 +42,15 @@ data class MikanPanel(
         /** IMF-fixdate, the one form of an HTTP date the Go download writes (`http.TimeFormat`). */
         private const val IMF_FIXDATE = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
 
-        private val cache = ConcurrentHashMap<String, Pair<Long, MikanPanel?>>()
+        private val cache = FetchHeadersCache(::of)
 
         /** The panel of the profile kept in [profileDir]; null for another panel, or no download. */
-        fun read(profileDir: File): MikanPanel? {
-            val file = File(profileDir, FetchHeadersFile.FILE_NAME)
-            val stamp = file.lastModified() // 0 for no snapshot
-            val key = profileDir.absolutePath
-            cache[key]?.let { (at, value) -> if (at == stamp) return value }
-            val value = FetchHeadersFile.readFrom(profileDir)?.let(::of)
-            cache[key] = stamp to value
-            return value
-        }
+        fun read(profileDir: File): MikanPanel? = cache.read(profileDir)
 
         /** The panel a header snapshot names; null when no X-Mikan-* header came. */
         fun of(headers: FetchHeadersFile): MikanPanel? {
             val conn = headers.get(CONN_HEADER)?.trim()?.takeIf { it.isNotEmpty() }
-            val groups = headers.get(MikanGroups.HEADER)
-            if (conn == null && groups == null) return null
+            if (conn == null && headers.get(MikanGroups.HEADER) == null && headers.get(MikanSections.HEADER) == null) return null
             return MikanPanel(conn, secondsOf(headers.get(DATE_HEADER)))
         }
 
