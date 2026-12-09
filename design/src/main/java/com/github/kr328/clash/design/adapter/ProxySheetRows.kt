@@ -239,9 +239,9 @@ internal fun ProfileAdapter.bindProxyNodeRow(
         val canPickOffline = profile.imported && profile.uuid == activeProfileUuid
         if (activatesProfile) activateProfile(profile)
         if (canPickLive || canPickOffline || activatesProfile) {
+            // The host also points the main group at a section's group, and marks that once the
+            // engine took it: marked here, a move the engine refused would stay on screen.
             setPendingProxySelection(profile.uuid, groupName, p.name)
-            // The host points the main group at a section's group too; show it in this render.
-            sectionMainGroupFor(profile, groupName)?.let { main -> setPendingProxySelection(profile.uuid, main, groupName) }
             // Re-submit the list so the newly-selected and previously-selected rows rebind
             // (the RecyclerView is data-driven; DiffUtil touches just those two rows).
             onSelectionChanged()

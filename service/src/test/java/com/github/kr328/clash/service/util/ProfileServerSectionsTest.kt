@@ -16,7 +16,7 @@ class ProfileServerSectionsTest {
     @Test
     fun sectionsComeFromTheLastDownload() {
         val read = ProfileServerSections.read(fetchHeadersDir(mapOf("x-mikan-sections" to header(fast))))!!
-        assertEquals("VPN", read.mainFor("Быстрые"))
+        assertEquals("VPN", read.main)
         assertEquals("Быстрые", read.sectionOf("Быстрые")?.name)
     }
 

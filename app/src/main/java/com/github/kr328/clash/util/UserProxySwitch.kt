@@ -2,6 +2,7 @@ package com.github.kr328.clash.util
 
 import android.content.Context
 import com.github.kr328.clash.common.log.Log
+import com.github.kr328.clash.common.util.MikanSections
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.store.UiStore
@@ -40,12 +41,14 @@ suspend fun Context.closeConnectionsAfterUserProxySwitchIfEnabled(
 /**
  * The one way a user's node pick reaches a running engine, shared by the Home node picker and the
  * companion gateway: [com.github.kr328.clash.service.ClashManager.patchSelector] (persists the
- * selection and keeps GLOBAL in step), point the main group at a mikan panel's section the pick
- * was made in, remember the group as the picker's last one and the choice for the profile, close
- * old connections when the user asked for that, and announce [ChangeBus.Change.Proxies].
+ * selection and keeps GLOBAL in step), remember the group as the picker's last one and the choice
+ * for the profile, point the main group at a mikan panel's section the pick was made in
+ * ([routeMainToSection]), close old connections when the user asked for that, and announce
+ * [ChangeBus.Change.Proxies].
  *
  * @param remote true when a paired controller asked for it (see [ChangeBus]).
- * @return false when the engine refused the selection (nothing is persisted then).
+ * @return [ProxyPickResult.Refused] when the engine refused the selection (nothing is persisted
+ *   then); [ProxyPickResult.NotRouted] when it took the node but not the main group's move.
  */
 suspend fun Context.applyUserProxySelection(
     profile: UUID,
@@ -53,43 +56,34 @@ suspend fun Context.applyUserProxySelection(
     name: String,
     remote: Boolean,
     showFeedback: suspend (String, ToastDuration) -> Unit,
-): Boolean {
+): ProxyPickResult {
     val patched = withClash { patchSelector(group, name) }
-    if (!patched) return false
+    if (!patched) return ProxyPickResult.Refused
 
     UiStore(this).proxyLastGroup = group
     withProfile { rememberProxySelection(profile, group, name) }
-    routeMainGroupToSection(profile, group)
+    val result = routeMainToSection(
+        sections = serverSectionsOf(profile),
+        group = group,
+        mainMembers = { main -> withClash { queryProxyGroup(main, ProxySort.Default) }.proxies.map { it.name } },
+        pointMain = { main -> pointMainAt(profile, main, group) },
+    )
     closeConnectionsAfterUserProxySwitchIfEnabled(showFeedback)
     ChangeBus.emit(ChangeBus.Change.Proxies, remote)
-    return true
+    return result
 }
 
-/**
- * The main group that a pick in [group] of [profile] points at [group] as well: [group] is the
- * group of a mikan panel's section (X-Mikan-Sections), whose servers the main group does not hold
- * itself. Null for any other group, and for a subscription without sections.
- */
-suspend fun Context.sectionMainGroupFor(profile: UUID, group: String): String? = withContext(Dispatchers.IO) {
-    ProfileServerSections.read(importedDir.resolve(profile.toString()))?.mainFor(group)
+/** The server sections (X-Mikan-Sections) of [profile]'s last download; null without any. */
+suspend fun Context.serverSectionsOf(profile: UUID): MikanSections? = withContext(Dispatchers.IO) {
+    ProfileServerSections.read(importedDir.resolve(profile.toString()))
 }
 
-/**
- * A server picked in a section's group carries traffic only while the main group points at that
- * group, so point it there, as picking the group in the main group would. A profile whose main
- * group does not hold [group] keeps just the pick: asked first, because a refused patch drops the
- * main group's saved choice ([com.github.kr328.clash.service.ClashManager.patchSelector]).
- */
-private suspend fun Context.routeMainGroupToSection(profile: UUID, group: String) {
-    val main = sectionMainGroupFor(profile, group) ?: return
-    val holds = withClash { queryProxyGroup(main, ProxySort.Default) }.proxies.any { it.name == group }
-    if (!holds) {
-        Log.d("Section pick: the main group does not hold the section's group")
-        return
-    }
+/** Points [main] at the section's [group] and remembers it for [profile]; false when the engine refused. */
+private suspend fun Context.pointMainAt(profile: UUID, main: String, group: String): Boolean {
     if (!withClash { patchSelector(main, group) }) {
         Log.w("Section pick: the engine refused to point the main group at the section's group")
-        return
+        return false
     }
     withProfile { rememberProxySelection(profile, main, group) }
+    return true
 }

@@ -34,23 +34,54 @@ data class MikanSections(
     fun sectionOf(group: String): Section? = sections.firstOrNull { it.group == group }
 
     /**
-     * [groups] with the sections' groups in the order of the header, together where the first of
-     * them stands; the other groups keep their places.
+     * Where each section's group stands in the header; a group named twice, where it first does
+     * (getOrPut: Map.putIfAbsent needs API 24, the app runs from 23).
      */
-    fun ordered(groups: List<String>): List<String> {
-        val own = sections.mapNotNullTo(LinkedHashSet()) { it.group }
-        val first = groups.indexOfFirst { it in own }
-        if (first < 0) return groups
-        val present = groups.toSet()
-        return groups.subList(0, first) + own.filter { it in present } + groups.subList(first, groups.size).filterNot { it in own }
+    private val headerPlace: Map<String, Int> by lazy {
+        buildMap { sections.forEachIndexed { i, s -> s.group?.let { getOrPut(it) { i } } } }
     }
 
     /**
-     * The main group that a server picked in [group] needs pointed at [group], or the traffic would
-     * not go there; null when [group] is no section's group or the profile has no main group.
-     * Whether the profile's main group holds [group] is for the caller to check.
+     * [items] with the sections' groups among them in the order of the header: each takes a place
+     * one of them had, so every other item keeps its own (Kabosu orders them the same way). The
+     * items are the groups of the profile, or the choices of a group that holds sections' groups
+     * (the main group); [name] is an item's name in the profile.
      */
-    fun mainFor(group: String): String? = main?.takeIf { it != group && sectionOf(group) != null }
+    fun <T> ordered(items: List<T>, name: (T) -> String): List<T> {
+        val places = items.indices.filter { name(items[it]) in headerPlace }
+        if (places.size < 2) return items
+        val inOrder = places.map { items[it] }.sortedBy { headerPlace.getValue(name(it)) }
+        return items.toMutableList().apply { places.forEachIndexed { k, place -> set(place, inOrder[k]) } }
+    }
+
+    /** [groups] in the order of [ordered]. */
+    fun ordered(groups: List<String>): List<String> = ordered(groups) { it }
+
+    /**
+     * The main group to point at [group] when a server is picked in it: the servers of a section
+     * carry traffic only through the main group. Null when [group] is no section's group, the
+     * profile has no main group, or [mainMembers] (the names the main group holds; null when the
+     * profile has no such group) leave [group] out: then the pick is an ordinary one and the main
+     * group is left alone, since a pick it refuses drops its saved choice. [mainMembers] is asked
+     * only when the main group could be pointed.
+     */
+    inline fun mainToPoint(group: String, mainMembers: (main: String) -> Collection<String>?): String? {
+        val main = mainFor(group) ?: return null
+        return main.takeIf { mainMembers(main)?.contains(group) == true }
+    }
+
+    /**
+     * The server a section's group is on while its choice is unknown (never picked in, no live
+     * state yet): the group is a `select`, which starts on its first member. Null for any other
+     * group, whose choice the app does not guess. [members] are asked only for a section's group.
+     */
+    inline fun startServer(group: String, members: () -> List<String>?): String? {
+        if (sectionOf(group) == null) return null
+        return members()?.firstOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    @PublishedApi
+    internal fun mainFor(group: String): String? = main?.takeIf { it != group && sectionOf(group) != null }
 
     companion object {
         /** The response header, lowercased as `fetch-headers.json` keeps its keys. */

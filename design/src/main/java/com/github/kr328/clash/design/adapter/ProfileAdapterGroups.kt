@@ -124,16 +124,6 @@ internal fun ProfileAdapter.sectionName(profile: Profile, groupName: String): St
 internal fun ProfileAdapter.groupTitle(profile: Profile, groupName: String): String =
     sectionName(profile, groupName) ?: displayGroupName(groupName)
 
-/**
- * The main group that a server picked in [groupName] must point at [groupName] as well, or the
- * traffic would not go there (a mikan panel's section); null for any other group, and when the
- * profile's main group does not hold [groupName].
- */
-internal fun ProfileAdapter.sectionMainGroupFor(profile: Profile, groupName: String): String? {
-    val main = serverSectionsByProfile[profile.uuid]?.mainFor(groupName) ?: return null
-    return main.takeIf { proxyGroupForRow(profile, main)?.proxies?.any { it.name == groupName } == true }
-}
-
 internal fun ProfileAdapter.selectedGroupForSummary(profile: Profile): String? {
     val groups = groupsForSelectionSummary(profile)
     if (groups.isEmpty()) return null
@@ -323,12 +313,15 @@ internal fun ProfileAdapter.buildProxyPickerRows(
     currentGroupIndex: Int,
 ): List<ProxyPickerRow> {
     val selectedIndex = currentGroupIndex.coerceIn(0, groupNames.lastIndex)
+    val sections = serverSectionsByProfile[profile.uuid]
     return groupNames.flatMapIndexed { groupIndex, groupName ->
         val pg = proxyGroupForRow(profile, groupName) ?: return@flatMapIndexed emptyList()
         val pendingChoice = pendingMapValueForGroup(profile.uuid, groupName)
             ?.takeIf { it.isNotBlank() }
         val effectiveNow = pendingChoice ?: pg.now
-        pg.proxies.mapIndexedNotNull { proxyIndex, proxy ->
+        // The sections' groups among the main group's choices, in the header's order too.
+        val members = sections?.ordered(pg.proxies) { it.name } ?: pg.proxies
+        members.mapIndexedNotNull { proxyIndex, proxy ->
             if (shouldHideProxyOption(groupName, proxy)) return@mapIndexedNotNull null
             ProxyPickerRow(
                 groupName = groupName,
@@ -436,13 +429,13 @@ internal fun ProfileAdapter.resolvedSelectedProxyName(
 
 /**
  * The server a mikan panel's section group uses while its choice is unknown here (never picked
- * in, live detail not loaded yet): a `select` group starts on its first member. Null for any
- * other group, which the summaries name as before.
+ * in, live detail not loaded yet), by [com.github.kr328.clash.common.util.MikanSections.startServer].
+ * Null for any other group, which the summaries name as before.
  */
-private fun ProfileAdapter.sectionStartMember(profile: Profile, groupName: String): String? {
-    if (sectionName(profile, groupName) == null) return null
-    return proxyGroupForRow(profile, groupName)?.proxies?.firstOrNull()?.name?.takeIf { it.isNotBlank() }
-}
+private fun ProfileAdapter.sectionStartMember(profile: Profile, groupName: String): String? =
+    serverSectionsByProfile[profile.uuid]?.startServer(groupName) {
+        proxyGroupForRow(profile, groupName)?.proxies?.map { it.name }
+    }
 
 internal fun ProfileAdapter.selectedLooksLikeGroup(profile: Profile, groupName: String, selected: String): Boolean {
     val selectedProxy = proxyGroupForRow(profile, groupName)

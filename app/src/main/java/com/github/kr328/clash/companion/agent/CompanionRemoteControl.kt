@@ -31,6 +31,7 @@ import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.sendConnectionsChanged
 import com.github.kr328.clash.util.AboutVersions
 import com.github.kr328.clash.util.ImportRetry
+import com.github.kr328.clash.util.ProxyPickResult
 import com.github.kr328.clash.util.TunnelModeApplier
 import com.github.kr328.clash.util.applyUserProxySelection
 import com.github.kr328.clash.util.startClashService
@@ -175,8 +176,12 @@ class CompanionRemoteControl(
         if (detail.proxies.none { it.name == node }) throw CompanionHooks.NotFound("unknown node: $node")
         if (detail.type != Proxy.Type.Selector) throw CompanionHooks.Refused("group $group is not selectable")
         val active = activeProfile() ?: throw CompanionHooks.CoreUnavailable("no active profile")
-        val ok = context.applyUserProxySelection(active.uuid, group, node, remote = true) { _, _ -> }
-        if (!ok) throw CompanionHooks.Refused("the engine refused $node in $group")
+        when (val result = context.applyUserProxySelection(active.uuid, group, node, remote = true) { _, _ -> }) {
+            ProxyPickResult.Refused -> throw CompanionHooks.Refused("the engine refused $node in $group")
+            // The node is picked, but the traffic does not reach the servers of its section.
+            is ProxyPickResult.NotRouted -> throw CompanionHooks.Refused("the engine refused $group in ${result.main}")
+            is ProxyPickResult.Picked -> Unit
+        }
         withClash { queryProxyGroup(group, ProxySort.Default) }.now
     }
 

@@ -92,12 +92,18 @@ class MikanSectionsTest {
     }
 
     @Test
-    fun theSectionsGroupsFollowTheHeaderTogether() {
+    fun theSectionsGroupsTakeTheirOwnPlacesInTheHeadersOrder() {
         val s = MikanSections("VPN", listOf(section("Медленные"), section("Быстрые")))
-        // The profile has them apart and the other way round.
+        // The profile has them apart and the other way round: each takes a place one of them
+        // had, and the groups between them stay where they are.
         assertEquals(
-            listOf("VPN", "Авто", "Медленные", "Быстрые", "🇳🇱 Нидерланды", "🎬 Стриминг"),
+            listOf("VPN", "Авто", "Медленные", "🇳🇱 Нидерланды", "Быстрые", "🎬 Стриминг"),
             s.ordered(listOf("VPN", "Авто", "Быстрые", "🇳🇱 Нидерланды", "Медленные", "🎬 Стриминг")),
+        )
+        // In a row, as the panel writes them, they stay in a row.
+        assertEquals(
+            listOf("VPN", "Авто", "Медленные", "Быстрые", "PROXY"),
+            s.ordered(listOf("VPN", "Авто", "Быстрые", "Медленные", "PROXY")),
         )
     }
 
@@ -108,6 +114,18 @@ class MikanSectionsTest {
         assertEquals(groups, s.ordered(groups))
         assertEquals(listOf("VPN", "Авто"), s.ordered(listOf("VPN", "Авто")))
         assertEquals(emptyList(), s.ordered(emptyList()))
+    }
+
+    @Test
+    fun theServersOfAGroupFollowTheSameRule() {
+        // The main group holds the sections' groups among its other choices: they take the
+        // header's order in their own places too.
+        val s = MikanSections("VPN", listOf(section("Медленные"), section("Быстрые")))
+        val members = listOf("Авто" to 0, "Быстрые" to 1, "🇳🇱 Vision" to 2, "Медленные" to 3)
+        assertEquals(
+            listOf("Авто" to 0, "Медленные" to 3, "🇳🇱 Vision" to 2, "Быстрые" to 1),
+            s.ordered(members) { it.first },
+        )
     }
 
     @Test
@@ -122,10 +140,57 @@ class MikanSectionsTest {
     @Test
     fun aServerPickedInASectionsGroupPointsTheMainGroupThere() {
         val s = MikanSections("VPN", listOf(section("Быстрые"), section(null, name = "Игры")))
-        assertEquals("VPN", s.mainFor("Быстрые"))
-        assertNull(s.mainFor("Авто"), "no section's group")
-        assertNull(s.mainFor("VPN"))
-        assertNull(s.copy(main = null).mainFor("Быстрые"), "no main group")
-        assertNull(MikanSections("Быстрые", listOf(section("Быстрые"))).mainFor("Быстрые"), "not at itself")
+        val profile = mapOf("VPN" to listOf("Авто", "🇳🇱 Vision", "Быстрые"), "Быстрые" to listOf("🇳🇱 XHTTP"))
+        assertEquals("VPN", s.mainToPoint("Быстрые") { profile[it] })
+    }
+
+    @Test
+    fun aPickIsAnOrdinaryOneWhenTheMainGroupCannotPointThere() {
+        val s = MikanSections("VPN", listOf(section("Быстрые"), section("Медленные")))
+        // The main group does not hold the section's group: pointing it there would fail, and a
+        // failed pick drops the main group's saved choice.
+        assertNull(s.mainToPoint("Медленные") { listOf("Авто", "Быстрые") }, "the main group does not hold it")
+        assertNull(s.mainToPoint("Быстрые") { null }, "the profile has no such main group")
+        assertNull(s.copy(main = null).mainToPoint("Быстрые") { listOf("Быстрые") }, "no main group")
+        assertNull(s.mainToPoint("Авто") { listOf("Авто") }, "no section's group")
+        assertNull(MikanSections("Быстрые", listOf(section("Быстрые"))).mainToPoint("Быстрые") { listOf("Быстрые") }, "not at itself")
+    }
+
+    @Test
+    fun theEngineIsAskedAboutTheMainGroupOnlyWhenItCouldBePointed() {
+        val s = MikanSections("VPN", listOf(section("Быстрые")))
+        var asked = 0
+        s.mainToPoint("Авто") { asked++; listOf("Авто") }
+        assertEquals(0, asked, "a group of no section does not ask the engine about the main group")
+    }
+
+    @Test
+    fun aSectionsGroupStartsOnItsFirstServer() {
+        val s = MikanSections("VPN", listOf(section("Быстрые")))
+        // A select group of no saved choice: the engine starts it on its first member.
+        assertEquals("🇳🇱 Vision", s.startServer("Быстрые") { listOf("🇳🇱 Vision", "🇳🇱 XHTTP") })
+        assertNull(s.startServer("Быстрые") { emptyList() })
+        assertNull(s.startServer("Быстрые") { null }, "the group is not known")
+        assertNull(s.startServer("Быстрые") { listOf(" ") })
+        assertNull(s.startServer("Авто") { listOf("🇳🇱 Vision") }, "another group names its own choice")
+    }
+
+    @Test
+    fun theProfileOfThePanelWithSections() {
+        // A mikan panel's own profile of a client with servers in two sections (its golden
+        // multi-sections_all.clash.yaml) and the header it sends with it.
+        val s = MikanSections.parse(
+            header(
+                """{"v":1,"main":"VPN","sections":[{"id":5,"name":"Быстрые","group":"Быстрые","proxies":["🇳🇱 VLESS Vision","Особый"]},""" +
+                    """{"id":3,"name":"Резерв","group":"Резерв","proxies":["🇳🇱 Hysteria2","🇺🇸 TUIC"]}]}""",
+            ),
+        )!!
+        val groups = listOf("VPN", "Auto", "🇳🇱 Нидерланды", "🇺🇸 США", "Быстрые", "Резерв", "🤖 ChatGPT · Claude · Gemini", "PROXY")
+        val vpn = listOf("Auto", "🇳🇱 Нидерланды", "🇺🇸 США", "🇳🇱 VLESS XHTTP", "🇺🇸 VLESS Vision", "Быстрые", "Резерв")
+        assertEquals(groups, s.ordered(groups))
+        assertEquals(vpn, s.ordered(vpn) { it })
+        assertEquals("VPN", s.mainToPoint("Резерв") { if (it == "VPN") vpn else null })
+        assertNull(s.mainToPoint("🇳🇱 Нидерланды") { vpn })
+        assertEquals("🇳🇱 Hysteria2", s.startServer("Резерв") { listOf("🇳🇱 Hysteria2", "🇺🇸 TUIC") })
     }
 }

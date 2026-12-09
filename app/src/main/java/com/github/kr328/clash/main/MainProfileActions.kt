@@ -23,8 +23,9 @@ import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.util.ImportRetry
 import com.github.kr328.clash.util.ProfileRuntimeTarget
+import com.github.kr328.clash.util.ProxyPickResult
 import com.github.kr328.clash.util.applyUserProxySelection
-import com.github.kr328.clash.util.sectionMainGroupFor
+import com.github.kr328.clash.util.serverSectionsOf
 import com.github.kr328.clash.util.showProfileQuickEditSheet
 import com.github.kr328.clash.util.withProfile
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -194,14 +195,18 @@ internal class MainProfileActions(
             }
             design.markProxySelectionPending(profile, group, name)
             // Shared with the companion gateway: patch, remember, close old connections, announce.
-            val patched = activity.applyUserProxySelection(profile.uuid, group, name, remote = false) { message, duration ->
+            val result = activity.applyUserProxySelection(profile.uuid, group, name, remote = false) { message, duration ->
                 design.showToast(message, duration)
             }
-            if (!patched) {
+            // The main group's move is shown only once the engine took it: shown before, a move it
+            // refused would name a server the traffic does not reach.
+            val routedMain = (result as? ProxyPickResult.Picked)?.routedMain
+            routedMain?.let { design.markProxySelectionPending(profile, it, group) }
+            if (result !is ProxyPickResult.Picked) {
                 design.showToast(R.string.proxy_switch_selector_failed, ToastDuration.Long)
             }
-            // A pick in a section's group moved the main group as well, and the main group's tree holds both.
-            scheduleProxyDetails(profile, activity.sectionMainGroupFor(profile.uuid, group) ?: group)
+            // A pick that moved the main group too: the main group's tree holds both.
+            scheduleProxyDetails(profile, routedMain ?: group)
         } catch (e: CancellationException) {
             throw e
         }
@@ -213,11 +218,12 @@ internal class MainProfileActions(
      * group holds the section's group.
      */
     private suspend fun rememberSectionRoute(design: MainDesign, profile: Profile, group: String) {
-        val main = activity.sectionMainGroupFor(profile.uuid, group) ?: return
-        val holds = withProfile { readProxyGroupsPreview(profile.uuid) }[main]?.members?.contains(group) == true
-        if (!holds) return
-        design.markProxySelectionPending(profile, main, group)
+        val sections = activity.serverSectionsOf(profile.uuid) ?: return
+        val main = sections.mainToPoint(group) { main ->
+            withProfile { readProxyGroupsPreview(profile.uuid) }[main]?.members
+        } ?: return
         withProfile { rememberProxySelection(profile.uuid, main, group) }
+        design.markProxySelectionPending(profile, main, group)
     }
 
     fun forceUpdate(scope: CoroutineScope, design: MainDesign, profile: Profile, scheduleRefresh: () -> Unit) {
