@@ -26,6 +26,7 @@ import com.github.kr328.clash.design.model.ServerPingMode
 import com.github.kr328.clash.design.util.isTelevision
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.common.branding.BrandManifest
+import com.github.kr328.clash.common.util.MikanSections
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.model.ProxyGroupPreviewRow
 import com.github.kr328.clash.service.model.ProxyTransportInfo
@@ -85,6 +86,8 @@ class ProfileAdapter(
     internal var transportInfoByProfile: Map<UUID, Map<String, ProxyTransportInfo>> = emptyMap()
     /** Server groups of each mikan subscription: the picker's badges, notice and filters. */
     internal var serverGroupsByProfile: Map<UUID, ProfileServerGroups> = emptyMap()
+    /** Server sections of each mikan subscription: the picker's order and names, the main group a pick moves. */
+    internal var serverSectionsByProfile: Map<UUID, MikanSections> = emptyMap()
     private val cachedOfflinePreviewByProfile = mutableMapOf<UUID, Map<String, ProxyGroupPreviewRow>>()
     private val cachedOfflineSelectionsByProfile = mutableMapOf<UUID, Map<String, String>>()
     internal val selectedGroupIndex = mutableMapOf<UUID, Int>()
@@ -615,6 +618,13 @@ class ProfileAdapter(
      */
     fun summaryGroupForProfile(profile: Profile): String? = selectedGroupForSummary(profile)
 
+    /**
+     * The section's group that [groupName] points at ("VPN" → "Быстрые" of a mikan panel): the
+     * summaries name the server inside it, so MainActivity primes its live detail as well.
+     */
+    fun sectionGroupBehind(profile: Profile, groupName: String): String? =
+        proxyGroupForRow(profile, groupName)?.now?.takeIf { sectionName(profile, it) != null }
+
     /** True when live engine detail (carrying `now`) is already cached for [groupName]. */
     fun hasLiveDetailForGroup(groupName: String): Boolean =
         proxyDetails[groupName] != null || proxyDetails.keys.any { groupsMatchKey(groupName, it) }
@@ -737,7 +747,7 @@ class ProfileAdapter(
             }
             val groupSuffix = selectedGroup
                 ?.takeIf { resolveCurrentNodeDisplayName(current) != null }
-                ?.let { " · " + displayGroupName(it) }
+                ?.let { " · " + groupTitle(current, it) }
                 .orEmpty()
             binding.profileTitle.text = titleText + groupSuffix
             bindProfileFlag(binding, context, flag)

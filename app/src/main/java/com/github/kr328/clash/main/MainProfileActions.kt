@@ -24,6 +24,7 @@ import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.util.ImportRetry
 import com.github.kr328.clash.util.ProfileRuntimeTarget
 import com.github.kr328.clash.util.applyUserProxySelection
+import com.github.kr328.clash.util.sectionMainGroupFor
 import com.github.kr328.clash.util.showProfileQuickEditSheet
 import com.github.kr328.clash.util.withProfile
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -186,6 +187,7 @@ internal class MainProfileActions(
                 withProfile {
                     rememberProxySelection(profile.uuid, group, name)
                 }
+                rememberSectionRoute(design, profile, group)
                 if (activeUuid == profile.uuid) uiStore.proxyLastGroup = group
                 scheduleRefresh()
                 return@launch
@@ -198,10 +200,24 @@ internal class MainProfileActions(
             if (!patched) {
                 design.showToast(R.string.proxy_switch_selector_failed, ToastDuration.Long)
             }
-            scheduleProxyDetails(profile, group)
+            // A pick in a section's group moved the main group as well, and the main group's tree holds both.
+            scheduleProxyDetails(profile, activity.sectionMainGroupFor(profile.uuid, group) ?: group)
         } catch (e: CancellationException) {
             throw e
         }
+    }
+
+    /**
+     * Offline, a server picked in a mikan panel's section group also points the main group at that
+     * group for the next start, as [applyUserProxySelection] does live: when the profile's main
+     * group holds the section's group.
+     */
+    private suspend fun rememberSectionRoute(design: MainDesign, profile: Profile, group: String) {
+        val main = activity.sectionMainGroupFor(profile.uuid, group) ?: return
+        val holds = withProfile { readProxyGroupsPreview(profile.uuid) }[main]?.members?.contains(group) == true
+        if (!holds) return
+        design.markProxySelectionPending(profile, main, group)
+        withProfile { rememberProxySelection(profile.uuid, main, group) }
     }
 
     fun forceUpdate(scope: CoroutineScope, design: MainDesign, profile: Profile, scheduleRefresh: () -> Unit) {

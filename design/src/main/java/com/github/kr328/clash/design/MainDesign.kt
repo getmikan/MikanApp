@@ -50,6 +50,7 @@ import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.util.resolveThemedResourceId
 import com.github.kr328.clash.design.util.root
 import com.github.kr328.clash.design.R
+import com.github.kr328.clash.common.util.MikanSections
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.model.ProxyGroupPreviewRow
 import com.github.kr328.clash.service.model.ProxyTransportInfo
@@ -508,14 +509,18 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     }
 
     /**
-     * Server groups of each mikan subscription, from the headers of its last download: the
-     * Home card, the subscription sheet and the node picker show them.
+     * Server groups and sections of each mikan subscription, from the headers of its last
+     * download: the Home card, the subscription sheet and the node picker show them.
      */
-    suspend fun setServerGroups(groups: Map<UUID, ProfileServerGroups>) {
+    suspend fun setServerGroupsAndSections(groups: Map<UUID, ProfileServerGroups>, sections: Map<UUID, MikanSections>) {
         withContext(Dispatchers.Main) {
-            if (groups == profileAdapter.serverGroupsByProfile) return@withContext
-            profileAdapter.serverGroupsByProfile = groups
-            tabProfileAdapter.serverGroupsByProfile = groups
+            if (groups == profileAdapter.serverGroupsByProfile && sections == profileAdapter.serverSectionsByProfile) {
+                return@withContext
+            }
+            for (adapter in listOf(profileAdapter, tabProfileAdapter)) {
+                adapter.serverGroupsByProfile = groups
+                adapter.serverSectionsByProfile = sections
+            }
             renderActiveProfileCard(activeProfileForQuickActions)
             renderHomeSubscriptionLayout()
             refreshSubscriptionDetails()
@@ -639,6 +644,9 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     /** Group whose selection the Home "Node" row summarises for [profile] (for connect-time priming). */
     fun summaryGroupFor(profile: Profile): String? = profileAdapter.summaryGroupForProfile(profile)
+
+    /** The section's group [group] points at, whose server the summary names (for connect-time priming). */
+    fun sectionGroupBehind(profile: Profile, group: String): String? = profileAdapter.sectionGroupBehind(profile, group)
 
     /** True when live engine detail for [groupName] is already cached (skip the connect-time prime). */
     fun hasLiveDetailForGroup(groupName: String): Boolean = profileAdapter.hasLiveDetailForGroup(groupName)

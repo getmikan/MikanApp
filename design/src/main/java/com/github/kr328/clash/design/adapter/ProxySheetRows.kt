@@ -84,7 +84,7 @@ internal fun ProfileAdapter.renderGroupSegmentsInto(
         val segment = container.getChildAt(index) ?: return@forEachIndexed
         val nameView = segment.findViewById<TextView>(R.id.segment_name)
         val countView = segment.findViewById<TextView>(R.id.segment_count)
-        val displayName = displayGroupName(groupName)
+        val displayName = groupTitle(profile, groupName)
         if (nameView.text?.toString() != displayName) nameView.text = displayName
         val count = (proxyGroupForRow(profile, groupName)?.proxies?.size ?: 0).toString()
         if (countView.text?.toString() != count) countView.text = count
@@ -166,7 +166,7 @@ internal fun bindPickerGroupHeader(
     onToggle: (PickerItem.Header) -> Unit,
     onPing: (PickerItem.Header) -> Unit,
 ) {
-    view.findViewById<TextView>(R.id.group_block_name).text = displayGroupName(item.groupName)
+    view.findViewById<TextView>(R.id.group_block_name).text = item.title
     view.findViewById<TextView>(R.id.group_block_summary).apply {
         text = item.summary.orEmpty()
         visibility = if (item.summary.isNullOrBlank()) View.GONE else View.VISIBLE
@@ -201,10 +201,11 @@ internal fun ProfileAdapter.bindProxyNodeRow(
 
     bindNodeRowAppearance(
         row = row,
-        title = p.title.ifBlank { p.name },
+        // A section's group among the main group's members goes by the section's name.
+        title = sectionName(profile, p.name) ?: p.title.ifBlank { p.name },
         type = p.type,
         subtitle = p.subtitle,
-        groupName = groupName,
+        groupLabel = groupTitle(profile, groupName),
         showGroupInSubtitle = showGroupInSubtitle,
         serverGroup = if (p.type.group) null else serverGroupsByProfile[profile.uuid]?.groups?.groupOf(p.name),
     ) { transportInfoByProfile[profile.uuid]?.get(p.name) }
@@ -239,6 +240,8 @@ internal fun ProfileAdapter.bindProxyNodeRow(
         if (activatesProfile) activateProfile(profile)
         if (canPickLive || canPickOffline || activatesProfile) {
             setPendingProxySelection(profile.uuid, groupName, p.name)
+            // The host points the main group at a section's group too; show it in this render.
+            sectionMainGroupFor(profile, groupName)?.let { main -> setPendingProxySelection(profile.uuid, main, groupName) }
             // Re-submit the list so the newly-selected and previously-selected rows rebind
             // (the RecyclerView is data-driven; DiffUtil touches just those two rows).
             onSelectionChanged()
@@ -309,7 +312,7 @@ internal fun bindNodeRowAppearance(
     title: String,
     type: com.github.kr328.clash.core.model.Proxy.Type,
     subtitle: String,
-    groupName: String,
+    groupLabel: String,
     showGroupInSubtitle: Boolean,
     serverGroup: com.github.kr328.clash.common.util.MikanGroups.Group? = null,
     transportFor: () -> com.github.kr328.clash.service.model.ProxyTransportInfo?,
@@ -399,7 +402,7 @@ internal fun bindNodeRowAppearance(
         .takeIf { it.isNotBlank() && !it.equals(typeName, ignoreCase = true) }
     val line = buildList {
         rawSubtitle?.let(::add)
-        if (showGroupInSubtitle) add(displayGroupName(groupName))
+        if (showGroupInSubtitle) add(displayGroupName(groupLabel))
     }.joinToString(" · ").takeIf { it.isNotBlank() }
     row.findViewById<TextView>(R.id.proxy_subtitle).apply {
         visibility = if (line == null) View.GONE else View.VISIBLE

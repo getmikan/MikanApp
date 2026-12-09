@@ -29,7 +29,11 @@ internal fun ProfileAdapter.useEngineFor(profile: Profile): Boolean =
         profile.uuid == activeProfileUuid &&
         proxyGroupNames.isNotEmpty()
 
-internal fun ProfileAdapter.effectiveGroupsForProfile(profile: Profile): List<String> {
+/** The picker's groups of [profile]; a mikan panel's sections' groups in the order of its header. */
+internal fun ProfileAdapter.effectiveGroupsForProfile(profile: Profile): List<String> =
+    inSectionOrder(profile, groupsInConfigOrder(profile))
+
+private fun ProfileAdapter.groupsInConfigOrder(profile: Profile): List<String> {
     if (profile.uuid !in expandedUuids || !profile.imported) {
         return emptyList()
     }
@@ -100,11 +104,34 @@ internal fun ProfileAdapter.effectiveGroupsForProfile(profile: Profile): List<St
 
 internal fun ProfileAdapter.groupsForSelectionSummary(profile: Profile): List<String> {
     if (!profile.imported) return emptyList()
-    return if (useEngineFor(profile)) {
+    val groups = if (useEngineFor(profile)) {
         proxyGroupNames
     } else {
         offlinePreviewByProfile[profile.uuid]?.keys?.toList().orEmpty()
     }
+    // The picker's order: selectedGroupIndex is an index into both lists.
+    return inSectionOrder(profile, groups)
+}
+
+private fun ProfileAdapter.inSectionOrder(profile: Profile, groups: List<String>): List<String> =
+    serverSectionsByProfile[profile.uuid]?.ordered(groups) ?: groups
+
+/** The section's name when [groupName] is the group of a mikan panel's section of [profile]; null otherwise. */
+internal fun ProfileAdapter.sectionName(profile: Profile, groupName: String): String? =
+    serverSectionsByProfile[profile.uuid]?.sectionOf(groupName)?.name
+
+/** What the picker calls [groupName]: a section's group goes by the section's name. */
+internal fun ProfileAdapter.groupTitle(profile: Profile, groupName: String): String =
+    sectionName(profile, groupName) ?: displayGroupName(groupName)
+
+/**
+ * The main group that a server picked in [groupName] must point at [groupName] as well, or the
+ * traffic would not go there (a mikan panel's section); null for any other group, and when the
+ * profile's main group does not hold [groupName].
+ */
+internal fun ProfileAdapter.sectionMainGroupFor(profile: Profile, groupName: String): String? {
+    val main = serverSectionsByProfile[profile.uuid]?.mainFor(groupName) ?: return null
+    return main.takeIf { proxyGroupForRow(profile, main)?.proxies?.any { it.name == groupName } == true }
 }
 
 internal fun ProfileAdapter.selectedGroupForSummary(profile: Profile): String? {
@@ -272,7 +299,9 @@ internal fun ProfileAdapter.groupSelectionSummary(profile: Profile, groupName: S
     val pendingChoice = pendingMapValueForGroup(profile.uuid, groupName)?.takeIf { it.isNotBlank() }
     val selectedName = pendingChoice ?: pg?.now
     return selectedName?.takeIf { it.isNotBlank() }?.let { name ->
-        pg?.proxies?.firstOrNull { it.name == name }?.let { it.title.ifBlank { it.name } } ?: name
+        sectionName(profile, name)
+            ?: pg?.proxies?.firstOrNull { it.name == name }?.let { it.title.ifBlank { it.name } }
+            ?: name
     }
 }
 
@@ -399,9 +428,20 @@ internal fun ProfileAdapter.resolvedSelectedProxyName(
         resolvedSelectedProxyName(profile, selected, seen)
             ?.takeIf { it.isNotBlank() }
             ?.let { return it }
+        sectionStartMember(profile, selected)?.let { return it }
     }
 
     return selected
+}
+
+/**
+ * The server a mikan panel's section group uses while its choice is unknown here (never picked
+ * in, live detail not loaded yet): a `select` group starts on its first member. Null for any
+ * other group, which the summaries name as before.
+ */
+private fun ProfileAdapter.sectionStartMember(profile: Profile, groupName: String): String? {
+    if (sectionName(profile, groupName) == null) return null
+    return proxyGroupForRow(profile, groupName)?.proxies?.firstOrNull()?.name?.takeIf { it.isNotBlank() }
 }
 
 internal fun ProfileAdapter.selectedLooksLikeGroup(profile: Profile, groupName: String, selected: String): Boolean {

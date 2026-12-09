@@ -31,6 +31,8 @@ internal sealed class PickerItem {
     data class Header(
         val groupIndex: Int,
         val groupName: String,
+        /** What the header shows for the group ([groupTitle]). */
+        val title: String,
         val summary: String?,
         val count: Int,
         val expanded: Boolean,
