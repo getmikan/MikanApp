@@ -227,11 +227,12 @@ internal class MainDashboardFetcher(
      */
     private suspend fun MainDesign.primeSummaryGroups(active: Profile, profiles: List<Profile>) {
         val summaryGroup = summaryGroupFor(active)?.takeIf { it.isNotBlank() } ?: return
-        var primed = primeLiveDetail(summaryGroup)
-        sectionGroupBehind(active, summaryGroup)?.let { section -> primed = primeLiveDetail(section) || primed }
+        val primedSummary = primeLiveDetail(summaryGroup)
+        // Asked after the summary group's detail landed: its `now` names the section's group.
+        val primedSection = sectionGroupBehind(active, summaryGroup)?.let { primeLiveDetail(it) } == true
         // The Home node row was already bound with empty details; re-render it now that the
         // summary's `now` is loaded so it fills without user interaction.
-        if (primed) patchProfiles(profiles)
+        if (primedSummary || primedSection) patchProfiles(profiles)
     }
 
     /** Loads [group]'s live detail unless it is cached; true when it landed. */

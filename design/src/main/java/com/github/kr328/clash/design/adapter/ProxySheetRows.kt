@@ -402,7 +402,7 @@ internal fun bindNodeRowAppearance(
         .takeIf { it.isNotBlank() && !it.equals(typeName, ignoreCase = true) }
     val line = buildList {
         rawSubtitle?.let(::add)
-        if (showGroupInSubtitle) add(displayGroupName(groupLabel))
+        if (showGroupInSubtitle) add(groupLabel)
     }.joinToString(" · ").takeIf { it.isNotBlank() }
     row.findViewById<TextView>(R.id.proxy_subtitle).apply {
         visibility = if (line == null) View.GONE else View.VISIBLE
