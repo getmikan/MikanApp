@@ -34,6 +34,7 @@ import com.github.kr328.clash.util.ImportRetry
 import com.github.kr328.clash.util.ProxyPickResult
 import com.github.kr328.clash.util.TunnelModeApplier
 import com.github.kr328.clash.util.applyUserProxySelection
+import com.github.kr328.clash.util.serverSectionsOf
 import com.github.kr328.clash.util.startClashService
 import com.github.kr328.clash.util.stopClashService
 import com.github.kr328.clash.util.withClash
@@ -104,10 +105,11 @@ class CompanionRemoteControl(
 
     /**
      * The node the Home "Node" row shows: start at the operator's primary group (not in Global
-     * mode), else the picker's last group, else the first group with a saved pick, else the first
-     * group, and follow each group's `now` down to a leaf. In Global mode traffic leaves through
-     * GLOBAL, which [com.github.kr328.clash.service.ClashManager.patchSelector] keeps pointed at the
-     * group the user picked in.
+     * mode), else the picker's last group, else the first group with a saved pick, else the main
+     * group of a mikan panel's sections (X-Mikan-Sections), else the first group, and follow each
+     * group's `now` down to a leaf. In Global mode traffic leaves through GLOBAL, which
+     * [com.github.kr328.clash.service.ClashManager.patchSelector] keeps pointed at the group the
+     * user picked in.
      */
     private suspend fun currentNode(active: Profile, mode: TunnelState.Mode): String? {
         val ui = UiStore(context)
@@ -121,6 +123,8 @@ class CompanionRemoteControl(
             primary?.let { p -> groups.firstOrNull { it == p } }
                 ?: ui.proxyLastGroup.takeIf { it in groups }
                 ?: saved.entries.firstOrNull { it.value.isNotBlank() && it.key in groups }?.key
+                // Wherever the profile lists it: the sections' servers carry traffic through it.
+                ?: context.serverSectionsOf(active.uuid)?.main?.takeIf { it in groups }
         } ?: groups.first()
 
         for (group in listOf(preferred) + groups.filterNot { it == preferred }) {
