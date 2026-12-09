@@ -183,6 +183,9 @@ val goTestNativeSnapshot by tasks.registering(Exec::class) {
     commandLine(
         "go", "test", "-tags", "foss,with_gvisor,cmfa", "-run", "Test",
         "./native/snapshot/...", "./native/useragent/...", "./native/reality/...", "./native/legacy/...",
+        // The headers a download keeps for the app: a mikan panel's that miss the allowlist
+        // never reach it, and nothing else would tell.
+        "./native/config/fetchheaders/...",
         // Tests shipped inside the patch series run against the patched tree, so a
         // patch that applied but no longer does what it claims fails here.
         "github.com/metacubex/mihomo/adapter/outbound",
@@ -196,6 +199,8 @@ val goTestNativeSnapshot by tasks.registering(Exec::class) {
     inputs.dir("src/main/golang/native/snapshot")
     inputs.dir("src/main/golang/native/legacy")
     inputs.dir("src/main/golang/native/useragent")
+    inputs.dir("src/main/golang/native/reality")
+    inputs.dir("src/main/golang/native/config/fetchheaders")
     // Re-run against a bumped core too: the test exercises mihomo itself
     // (module `cfa`, `replace mihomo => ../../foss/golang/clash`).
     inputs.property("mihomoCommit", mihomoHead)
