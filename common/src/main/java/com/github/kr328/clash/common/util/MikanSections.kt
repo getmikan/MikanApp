@@ -30,16 +30,17 @@ data class MikanSections(
         val proxies: List<String>?,
     )
 
-    /** The section whose group in the profile is [group]; null for any other group. */
-    fun sectionOf(group: String): Section? = sections.firstOrNull { it.group == group }
-
     /**
-     * Where each section's group stands in the header; a group named twice, where it first does
-     * (getOrPut: Map.putIfAbsent needs API 24, the app runs from 23).
+     * Where each section's group stands in the header, and its section; a group named twice, where
+     * it first does (getOrPut: Map.putIfAbsent needs API 24, the app runs from 23). The picker
+     * asks for every row it builds.
      */
-    private val headerPlace: Map<String, Int> by lazy {
-        buildMap { sections.forEachIndexed { i, s -> s.group?.let { getOrPut(it) { i } } } }
+    private val headerPlace: Map<String, IndexedValue<Section>> by lazy {
+        buildMap { sections.forEachIndexed { i, s -> s.group?.let { getOrPut(it) { IndexedValue(i, s) } } } }
     }
+
+    /** The section whose group in the profile is [group]; null for any other group. */
+    fun sectionOf(group: String): Section? = headerPlace[group]?.value
 
     /**
      * [items] with the sections' groups among them in the order of the header: each takes a place
@@ -50,7 +51,7 @@ data class MikanSections(
     fun <T> ordered(items: List<T>, name: (T) -> String): List<T> {
         val places = items.indices.filter { name(items[it]) in headerPlace }
         if (places.size < 2) return items
-        val inOrder = places.map { items[it] }.sortedBy { headerPlace.getValue(name(it)) }
+        val inOrder = places.map { items[it] }.sortedBy { headerPlace.getValue(name(it)).index }
         return items.toMutableList().apply { places.forEachIndexed { k, place -> set(place, inOrder[k]) } }
     }
 
