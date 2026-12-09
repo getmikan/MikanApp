@@ -490,7 +490,7 @@ profile itself is the same for every app.
 | Status | **v1** |
 | Needs `X-Branding-Enabled`? | **No** |
 | Sent when | The request carries `X-Mikan-Features: sections` (the app always sends it) and the subscriber has servers in sections |
-| Applied to | **Node picker**: the sections' groups in the order of the header, each under its section's name; a server picked in a section's group also points the main group at that group. **Home** and the **subscription sheet**: the server inside the section the main group points at, not the section. |
+| Applied to | **Node picker**: the sections' groups in the order of the header, each under its section's name (search and sorting go by it too); a server picked in a section's group also points the main group at that group. **Home**, the **subscription sheet** and the **VPN notification**: the server inside the section the main group points at, not the section. |
 | Fallback | Absent, another `v`, or a value that does not parse → the picker as for any profile. A `main` the profile does not have, or one that does not hold the section's group → a pick in the section moves only the section's group. A `group` the profile does not have → nothing for that section. |
 
 ```json
@@ -498,8 +498,9 @@ profile itself is the same for every app.
  {"id":3,"name":"Быстрые","group":"Быстрые","proxies":["🇳🇱 Vision","🇳🇱 XHTTP"]}]}
 ```
 
-- `main`: the profile's main group, which holds the sections' groups (and not their servers); `null` when the profile has none. A server picked in a section's group carries traffic only while `main` points at that group, so the app points it there, live and for the next start.
-- `sections`: in the panel's order. `group` is the section's `select` group in the profile, named after the section unless that name was taken (the app shows `name` either way); `null` when the profile has no such group. `proxies`: the names of the section's servers in the profile; `null` when they did not fit in the header.
+- `main`: the profile's main group, which holds the sections' groups (and not their servers); `null` when the profile has none. A server picked in a section's group carries traffic only while `main` points at that group, so the app points it there, live and for the next start. Live, the app first checks that `main` holds the group (a pick the engine refuses drops the main group's saved choice) and shows the move only once the engine took it; when the engine refuses it, the app says the switch failed. Without `X-Brand-Primary-Proxy-Group` the notification and the companion's summary follow the server from `main`, wherever the profile lists it.
+- `sections`: in the panel's order. `group` is the section's `select` group in the profile, named after the section unless that name was taken (the app shows `name` either way); `null` when the profile has no such group. `proxies`: the names of the section's servers in the profile; `null` when they did not fit in the header. While the app does not know which server a section's group is on (nothing picked in it yet and no answer from the engine), it names the group's first server, where a `select` group starts.
+- Order: the sections' groups take the places they have in the profile, filled in the order of the header; every other group keeps its place. The main group's choices follow the same rule. When the profile lists them in a row and in the header's order, as the panel's own profile does, nothing moves. Kabosu orders them the same way.
 - At most 64 sections are read, a name keeps 64 characters without control characters (an empty one drops its section), and a section up to 4096 server names (empty ones dropped). Unknown fields are skipped; `v` grows only with a change an app that reads version 1 cannot follow.
 
 ---
