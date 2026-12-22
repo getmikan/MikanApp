@@ -107,6 +107,12 @@ class ProfileWorker : BaseService() {
                 ProfileProcessor.update(this, imported.uuid, null)
             }
 
+            // Quota, expiry, brand and the name from the new response headers: until now only a
+            // manual update refreshed them, so a device left on the timer kept stale ones.
+            if (imported.source.startsWith("https://", true)) {
+                SubscriptionHeaderSync(this).updateFlow(imported)
+            }
+
             completed(imported.uuid, imported.name)
 
             ProfileReceiver.scheduleNext(this, imported)

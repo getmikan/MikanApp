@@ -1618,4 +1618,5 @@
     <string name="mikan_report_off">此服务商的面板不接收问题报告。</string>
     <string name="mikan_report_too_large">报告过大。请缩短文字。</string>
     <string name="mikan_report_failed">无法发送报告。请检查网络后重试。</string>
+    <string name="toast_subscription_moved">%1$s：服务商已将订阅迁移至 %2$s</string>
 </resources>

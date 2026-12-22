@@ -333,6 +333,7 @@ internal class MainProfileActions(
                 // The one-shot notes below belong to this update; drop them so they do not
                 // surface after the next one.
                 ServiceStore(activity).apply {
+                    consumeSubscriptionMovedTo(uuid)
                     consumeUpdateEngineWarning(uuid)
                     consumeOrphanedRulesDropped(uuid)
                     consumeRemovedProtocolSkipped(uuid)
@@ -344,6 +345,14 @@ internal class MainProfileActions(
                 activity.getString(R.string.toast_profile_updated_complete, name),
                 ToastDuration.Long
             )
+            // The operator moved the subscription to another address (X-Subscription-Url, or the
+            // spare X-Subscription-Fallback-Url after the main one stopped answering).
+            ServiceStore(activity).consumeSubscriptionMovedTo(uuid)?.let { host ->
+                design?.showToast(
+                    activity.getString(R.string.toast_subscription_moved, name, host),
+                    ToastDuration.Long,
+                )
+            }
             // Surface the one-shot "our merge broke an otherwise-valid config"
             // marker set by ProfileProcessor (the update still committed).
             if (ServiceStore(activity).consumeUpdateEngineWarning(uuid)) {

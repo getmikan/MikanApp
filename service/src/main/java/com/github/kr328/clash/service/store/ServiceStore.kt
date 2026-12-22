@@ -394,6 +394,28 @@ class ServiceStore(context: Context) {
     }
 
     /** Drops every per-profile operator policy on profile delete. */
+    /** Per-profile spare subscription address from `X-Subscription-Fallback-Url`, see [com.github.kr328.clash.service.util.SubscriptionUrlMigration]. */
+    fun subscriptionFallbackUrlFor(uuid: UUID): String? =
+        rawPrefs.getString("subscription_fallback_url_$uuid", null)
+
+    fun setSubscriptionFallbackUrlFor(uuid: UUID, value: String?) {
+        rawPrefs.edit().also { e ->
+            if (value.isNullOrBlank()) e.remove("subscription_fallback_url_$uuid")
+            else e.putString("subscription_fallback_url_$uuid", value)
+        }.apply()
+    }
+
+    /** One-shot: the host the subscription moved to on the last update, for a toast. */
+    fun setSubscriptionMovedTo(uuid: UUID, host: String) {
+        rawPrefs.edit().putString("subscription_moved_to_$uuid", host).apply()
+    }
+
+    fun consumeSubscriptionMovedTo(uuid: UUID): String? {
+        val host = rawPrefs.getString("subscription_moved_to_$uuid", null)
+        if (host != null) rawPrefs.edit().remove("subscription_moved_to_$uuid").apply()
+        return host
+    }
+
     fun clearSubscriptionPoliciesFor(uuid: UUID) {
         rawPrefs.edit()
             .remove("subscription_share_links_locked_$uuid")
@@ -401,6 +423,8 @@ class ServiceStore(context: Context) {
             .remove("subscription_bypass_preset_$uuid")
             .remove("subscription_bypass_preset_offered_$uuid")
             .remove("subscription_update_on_connect_$uuid")
+            .remove("subscription_fallback_url_$uuid")
+            .remove("subscription_moved_to_$uuid")
             .apply()
     }
 

@@ -33,6 +33,15 @@ class OperatorPolicyHeadersTest {
         assertFalse(p.shareLinksLocked)
         assertNull(p.bypassPreset)
         assertFalse(p.updateOnConnect)
+        assertNull(p.fallbackUrl)
+    }
+
+    @Test
+    fun reads_the_fallback_url() {
+        fun of(v: String) = OperatorPolicyHeaders.policyOf(snapshot("""{"x-subscription-fallback-url":"$v"}""")).fallbackUrl
+        assertEquals("https://spare.example.net/sub/1", of("https://spare.example.net/sub/1"))
+        assertNull(of("http://spare.example.net/sub/1"))
+        assertNull(OperatorPolicyHeaders.policyOf(snapshot("""{}""")).fallbackUrl)
     }
 
     @Test

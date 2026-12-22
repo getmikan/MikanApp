@@ -47,6 +47,9 @@ var allowlist = map[string]struct{}{
 	// X-Update-On-Connect: always: refetch the subscription on every connect
 	// (ProfileReceiver.updateOnConnect).
 	"x-update-on-connect": {},
+	// X-Subscription-Url / X-Subscription-Fallback-Url: the operator moves the subscription
+	// to another address (SubscriptionUrlMigration).
+	"x-subscription-url": {}, "x-subscription-fallback-url": {},
 	// When the profile was made, by the panel's clock (WithDate): a mikan panel's POST app/reach
 	// takes it as the time of the profile the app checked (MikanPanel.kt).
 	"date": {},

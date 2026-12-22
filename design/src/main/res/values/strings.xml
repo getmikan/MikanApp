@@ -1698,4 +1698,5 @@ Password: %4$s</string>
     <string name="mikan_report_off">This provider\'s panel does not take problem reports.</string>
     <string name="mikan_report_too_large">The report is too large. Shorten the text.</string>
     <string name="mikan_report_failed">Could not send the report. Check the connection and try again.</string>
+    <string name="toast_subscription_moved">%1$s: your provider moved the subscription to %2$s</string>
 </resources>

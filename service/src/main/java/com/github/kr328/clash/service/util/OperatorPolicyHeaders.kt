@@ -7,8 +7,9 @@ import java.util.UUID
 
 /**
  * Operator policy headers that travel per subscription: `X-Network-Stack` (TUN stack lock),
- * `share-links` (share-link lock), `X-Bypass-Preset` (bypass preset recommendation) and
- * `X-Update-On-Connect` (refetch on every connect, see [ProfileReceiver.updateOnConnect]).
+ * `share-links` (share-link lock), `X-Bypass-Preset` (bypass preset recommendation),
+ * `X-Update-On-Connect` (refetch on every connect, see [ProfileReceiver.updateOnConnect]) and
+ * `X-Subscription-Fallback-Url` (spare address, see [SubscriptionUrlMigration]).
  *
  * They used to be stored only by the UI's metadata sync, which is throttled to once per ~6 hours
  * and only ever *set* a value: a changed header took hours to land, and a header the operator
@@ -23,6 +24,7 @@ object OperatorPolicyHeaders {
         val shareLinksLocked: Boolean,
         val bypassPreset: String?,
         val updateOnConnect: Boolean,
+        val fallbackUrl: String?,
     )
 
     fun policyOf(headers: FetchHeadersFile): Policy {
@@ -32,6 +34,7 @@ object OperatorPolicyHeaders {
             shareLinksLocked = meta.shareLinksDisable == true,
             bypassPreset = meta.bypassPreset?.takeUnless { it == "none" },
             updateOnConnect = meta.updateOnConnect == true,
+            fallbackUrl = SubscriptionUrlMigration.parse(headers.get(SubscriptionUrlMigration.HEADER_FALLBACK)),
         )
     }
 
@@ -42,5 +45,6 @@ object OperatorPolicyHeaders {
         store.setSubscriptionShareLinksLockedFor(uuid, policy.shareLinksLocked)
         store.setSubscriptionBypassPresetFor(uuid, policy.bypassPreset)
         store.setSubscriptionUpdateOnConnectFor(uuid, policy.updateOnConnect)
+        store.setSubscriptionFallbackUrlFor(uuid, policy.fallbackUrl)
     }
 }
