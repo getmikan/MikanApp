@@ -15,6 +15,7 @@ import com.github.kr328.clash.design.model.Behavior
 import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.service.ProfileWorker
 import com.github.kr328.clash.service.store.ServiceStore
+import com.github.kr328.clash.service.util.AutoConnectPolicy
 import com.github.kr328.clash.util.AppUpdateChecker
 import com.github.kr328.clash.util.ApplicationObserver
 import kotlinx.coroutines.isActive
@@ -90,6 +91,18 @@ class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
                 status,
                 PackageManager.DONT_KILL_APP,
             )
+        }
+
+    override var autoConnectOnBoot: Boolean
+        get() = AutoConnectPolicy.onBoot(ServiceStore(this))
+        set(value) {
+            ServiceStore(this).autoConnectOnBootChoice = value.toString()
+        }
+
+    override var autoConnectOnOpen: Boolean
+        get() = AutoConnectPolicy.onOpen(ServiceStore(this))
+        set(value) {
+            ServiceStore(this).autoConnectOnOpenChoice = value.toString()
         }
 
     /** The worker re-reads the auto-update switch and arms or cancels every alarm. */

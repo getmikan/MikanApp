@@ -457,6 +457,22 @@ X-Subscription-Url: https://sub.new-domain.com/api/sub/abc123
 X-Subscription-Fallback-Url: https://sub.spare-domain.net/api/sub/abc123
 ```
 
+### `X-Auto-Connect`
+
+| | |
+|---|---|
+| Type | comma list of `boot`, `open`; or `always` (both) / `none` |
+| Status | **v1** |
+| Needs `X-Branding-Enabled`? | **No**: operator policy, applies unbranded. |
+| Applied to | The default of Settings → App → "Connect when the device starts" (`boot`) and "Connect when the app opens" (`open`). |
+| Default | Header absent: both off. |
+| Notes | **A default only.** Once the user flips a switch, their choice wins and the header no longer affects it. The value of the *active* subscription counts. `boot` needs the VPN permission granted once (the first connect from the app); without it the client skips the boot start. `open` uses the same path as the Connect button (including the refresh of a stale subscription). Re-read on every update; stored per profile, cleared on profile delete. Useful for TV installs. |
+
+**Example (a TV box that should always be connected):**
+```
+X-Auto-Connect: boot, open
+```
+
 ### `x-hwid-active` / `x-hwid-not-supported` / `x-hwid-max-devices-reached` / `x-hwid-limit` (existing)
 
 | | |

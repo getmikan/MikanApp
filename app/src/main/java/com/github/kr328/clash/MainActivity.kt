@@ -38,6 +38,8 @@ import com.github.kr328.clash.qr.ScanQrCode
 import com.github.kr328.clash.remote.Remote
 import com.github.kr328.clash.remote.StatusClient
 import com.github.kr328.clash.service.model.Profile
+import com.github.kr328.clash.service.store.ServiceStore
+import com.github.kr328.clash.service.util.AutoConnectPolicy
 import com.github.kr328.clash.util.ChangeBus
 import com.github.kr328.clash.util.removeStaleMainTasks
 import com.github.kr328.clash.util.shouldPollHomeTraffic
@@ -55,6 +57,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 
 class MainActivity : BaseActivity<MainDesign>() {
     private val scanLauncher: ActivityResultLauncher<Unit?> =
@@ -69,6 +72,9 @@ class MainActivity : BaseActivity<MainDesign>() {
     private val connection = MainConnectionController(this, dashboard, probe, bypass, imports)
     private val profileActions = MainProfileActions(this, tunnel, dashboard, subscriptionMetadata)
     private val updates = MainUpdateController(this)
+
+    /** A fresh launch from the launcher, not a rotation or a soft recreate: "connect when the app opens". */
+    private var autoConnectOnOpenPending: Boolean = false
 
     /** How [runDashboard] resolved. Cancellation (activity destroy) exits by exception instead. */
     private enum class DashboardExit { SoftRecreate }
@@ -175,6 +181,24 @@ class MainActivity : BaseActivity<MainDesign>() {
             !com.github.kr328.clash.companion.agent.CompanionAgent.isReady()
         ) {
             com.github.kr328.clash.companion.agent.CompanionGatewayService.start(this@MainActivity)
+        }
+        if (autoConnectOnOpenPending) {
+            autoConnectOnOpenPending = false
+            launch {
+                val connect = withContext(Dispatchers.IO) {
+                    val profile = runCatching {
+                        withProfile {
+                            queryActive()?.uuid
+                                ?: queryAll().filter { it.imported && !it.pending }.singleOrNull()?.uuid
+                        }
+                    }.getOrNull()
+                    AutoConnectPolicy.onOpen(ServiceStore(this@MainActivity), profile) &&
+                        !resolveStatusSnapshot().serviceRunning
+                }
+                // The same path as a Connect tap: profile checks, refresh of a stale subscription,
+                // the VPN permission prompt the first time.
+                if (connect) design.requests.trySend(MainDesign.Request.ToggleStatus)
+            }
         }
         design.onUpdateBadgeTap = { updates.showUpdateAvailableDialog() }
         updates.refreshUpdateBadge(design)
@@ -592,6 +616,7 @@ class MainActivity : BaseActivity<MainDesign>() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        autoConnectOnOpenPending = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
         super.onCreate(savedInstanceState)
         removeStaleMainTasks()
 

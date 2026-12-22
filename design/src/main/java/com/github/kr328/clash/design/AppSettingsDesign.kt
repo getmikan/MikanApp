@@ -54,6 +54,20 @@ class AppSettingsDesign(
             )
 
             switch(
+                value = behavior::autoConnectOnBoot,
+                icon = R.drawable.ic_baseline_flash_on,
+                title = R.string.auto_connect_on_boot_title,
+                summary = R.string.auto_connect_on_boot_summary,
+            )
+
+            switch(
+                value = behavior::autoConnectOnOpen,
+                icon = R.drawable.ic_baseline_bolt,
+                title = R.string.auto_connect_on_open_title,
+                summary = R.string.auto_connect_on_open_summary,
+            )
+
+            switch(
                 value = uiStore::betaUpdates,
                 icon = R.drawable.ic_outline_system_update,
                 title = R.string.beta_updates,

@@ -1699,4 +1699,8 @@ Password: %4$s</string>
     <string name="mikan_report_too_large">The report is too large. Shorten the text.</string>
     <string name="mikan_report_failed">Could not send the report. Check the connection and try again.</string>
     <string name="toast_subscription_moved">%1$s: your provider moved the subscription to %2$s</string>
+    <string name="auto_connect_on_boot_title">Connect when the device starts</string>
+    <string name="auto_connect_on_boot_summary">Turn the VPN on every time the device boots, even if it was off before. Handy on a TV.</string>
+    <string name="auto_connect_on_open_title">Connect when the app opens</string>
+    <string name="auto_connect_on_open_summary">Turn the VPN on when you launch the app, if it is off.</string>
 </resources>

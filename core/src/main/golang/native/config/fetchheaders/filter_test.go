@@ -38,6 +38,7 @@ func TestFilterPersistsOperatorPolicyHeaders(t *testing.T) {
 		"X-Network-Stack":             {"gvisor"},
 		"X-Bypass-Preset":             {"ru"},
 		"X-Update-On-Connect":         {"always"},
+		"X-Auto-Connect":              {"boot, open"},
 		"X-Subscription-Url":          {"https://new.example.com/sub/1"},
 		"X-Subscription-Fallback-Url": {"https://spare.example.net/sub/1"},
 	})
@@ -46,6 +47,7 @@ func TestFilterPersistsOperatorPolicyHeaders(t *testing.T) {
 		"x-network-stack":             "gvisor",
 		"x-bypass-preset":             "ru",
 		"x-update-on-connect":         "always",
+		"x-auto-connect":              "boot, open",
 		"x-subscription-url":          "https://new.example.com/sub/1",
 		"x-subscription-fallback-url": "https://spare.example.net/sub/1",
 	}

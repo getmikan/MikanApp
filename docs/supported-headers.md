@@ -54,6 +54,7 @@ because these existed before our operator API.
 | `X-Update-On-Connect` | `always` | **Per-subscription:** refetch the subscription in the background on every connect. Without it a connect refetches only when the timer missed an update. |
 | `X-Subscription-Url` | `https://` URL | **Per-subscription:** the subscription moved here. The client checks the new URL with a real fetch, then rewrites the profile's URL. |
 | `X-Subscription-Fallback-Url` | `https://` URL | **Per-subscription:** spare address. When the main address stops answering, the client fetches this one and, if it works, switches the profile to it. |
+| `X-Auto-Connect` | `boot`, `open` (comma list), `always`, `none` | **Per-subscription default:** connect when the device starts (`boot`) / when the app opens (`open`). The user's own switch in Settings wins once touched. |
 | `X-Bypass-Preset` / `bypass-preset` | preset id (`ru`\|`ir`\|`cn`) or `none` | **Per-subscription, recommendation only:** suggests a regional per-app bypass preset (apps routed outside the tunnel, e.g. local banks). The client shows a one-time confirm dialog per (profile, value) — **never auto-applies**, because per-app bypass exposes the user's real IP to those apps. `none` withdraws the recommendation. Unknown ids and presets with zero installed matches are ignored silently. |
 | `x-hwid-active` | boolean | Panel HWID acceptance — shown in HWID diagnostics |
 | `x-hwid-not-supported` | boolean | Panel HWID feature unsupported |

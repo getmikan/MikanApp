@@ -47,6 +47,9 @@ var allowlist = map[string]struct{}{
 	// X-Update-On-Connect: always: refetch the subscription on every connect
 	// (ProfileReceiver.updateOnConnect).
 	"x-update-on-connect": {},
+	// X-Auto-Connect: the operator's default for connecting on boot / on app open
+	// (AutoConnectPolicy).
+	"x-auto-connect": {},
 	// X-Subscription-Url / X-Subscription-Fallback-Url: the operator moves the subscription
 	// to another address (SubscriptionUrlMigration).
 	"x-subscription-url": {}, "x-subscription-fallback-url": {},

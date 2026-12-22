@@ -394,6 +394,31 @@ class ServiceStore(context: Context) {
     }
 
     /** Drops every per-profile operator policy on profile delete. */
+    /** Per-profile `X-Auto-Connect` default (`boot,open` / `boot` / `open` / `none`), see [com.github.kr328.clash.service.util.AutoConnectPolicy]. */
+    fun subscriptionAutoConnectFor(uuid: UUID): String? =
+        rawPrefs.getString("subscription_auto_connect_$uuid", null)
+
+    fun setSubscriptionAutoConnectFor(uuid: UUID, value: String?) {
+        rawPrefs.edit().also { e ->
+            if (value.isNullOrBlank()) e.remove("subscription_auto_connect_$uuid")
+            else e.putString("subscription_auto_connect_$uuid", value)
+        }.apply()
+    }
+
+    /**
+     * The user's own auto-connect switches: "" = never touched (the operator's `X-Auto-Connect`
+     * default applies), "true" / "false" = the user's choice, which always wins.
+     */
+    var autoConnectOnBootChoice by store.string(
+        key = "auto_connect_on_boot",
+        defaultValue = ""
+    )
+
+    var autoConnectOnOpenChoice by store.string(
+        key = "auto_connect_on_open",
+        defaultValue = ""
+    )
+
     /** Per-profile spare subscription address from `X-Subscription-Fallback-Url`, see [com.github.kr328.clash.service.util.SubscriptionUrlMigration]. */
     fun subscriptionFallbackUrlFor(uuid: UUID): String? =
         rawPrefs.getString("subscription_fallback_url_$uuid", null)
@@ -423,6 +448,7 @@ class ServiceStore(context: Context) {
             .remove("subscription_bypass_preset_$uuid")
             .remove("subscription_bypass_preset_offered_$uuid")
             .remove("subscription_update_on_connect_$uuid")
+            .remove("subscription_auto_connect_$uuid")
             .remove("subscription_fallback_url_$uuid")
             .remove("subscription_moved_to_$uuid")
             .apply()
