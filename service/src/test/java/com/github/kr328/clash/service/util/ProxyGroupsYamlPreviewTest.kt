@@ -81,10 +81,8 @@ class ProxyGroupsYamlPreviewTest {
 
     @Test
     fun parseProxyGroupsPreview_includeHiddenReturnsAllGroups() {
-        // Offline preview that backs the expanded-carriage pills must match
-        // the live engine's queryAllProxyGroupNamesIncludingHidden, otherwise
-        // a kaso-style subscription (visible select root + entire url-test
-        // subtree hidden) gets no rows during the warmup race.
+        // Hidden groups keep their rows: the picker does not list them, but resolves what a
+        // group that references them is routed through.
         val snapshot = ProfileSnapshot(
             proxyGroups = listOf(
                 group("Visible", proxies = listOf("node-a")),
@@ -94,8 +92,7 @@ class ProxyGroupsYamlPreviewTest {
         )
         val rows = ProxyGroupsYamlPreview.parseProxyGroupsPreview(snapshot, includeHidden = true)
         assertEquals(setOf("Visible", "HiddenAuto", "HiddenFallback"), rows.keys)
-        // Hidden flag must round-trip — the adapter uses it for the 1-hop
-        // heuristic that decides which hidden groups to surface as pills.
+        // Hidden flag must round-trip: the adapter never lists a hidden group.
         assertFalse(rows["Visible"]!!.hidden)
         assertTrue(rows["HiddenAuto"]!!.hidden)
         assertTrue(rows["HiddenFallback"]!!.hidden)
@@ -152,12 +149,6 @@ class ProxyGroupsYamlPreviewTest {
         assertEquals(listOf("node-a", "node-b", "node-c"), rows["All"]?.members)
         // "Mixed" gets declared first, then universe.
         assertEquals(listOf("manual-x", "node-a", "node-b", "node-c"), rows["Mixed"]?.members)
-        // staticProxies must reflect ONLY the YAML `proxies:` list, never the
-        // include-all-* expansion. The 1-hop pill-bar heuristic relies on this
-        // to tell a kaso-style dispatch shell from a normal group whose member
-        // list happens to be all leaves due to dynamic expansion.
-        assertEquals(emptyList<String>(), rows["All"]?.staticProxies)
-        assertEquals(listOf("manual-x"), rows["Mixed"]?.staticProxies)
     }
 
     @Test
@@ -266,7 +257,7 @@ class ProxyGroupsYamlPreviewTest {
         assertTrue(rows.values.sumOf { it.members.size } <= PreviewResourceLimits.MAX_TOTAL_MEMBERS)
         assertTrue(
             rows.entries.sumOf { (name, row) ->
-                name.length + row.members.sumOf(String::length) + row.staticProxies.sumOf(String::length)
+                name.length + row.members.sumOf(String::length)
             } <= PreviewResourceLimits.MAX_OUTPUT_CHARS,
         )
     }
