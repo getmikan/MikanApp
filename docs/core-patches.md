@@ -1,9 +1,11 @@
 # Core patch series
 
 The core is [Citrus](https://github.com/getmikan/Citrus), Mikan's mihomo fork, checked out unmodified
-at `core/src/foss/golang/clash` (pinned to the commit of tag `v1.0.0-beta.3`, `b0f91a1659e77936d97bd6952609b65db735bcea`
-(2026-11-11)). Citrus tags its betas on `main`, which `dev` does not descend from, so pin a tag's commit rather
-than a `dev` one: only then does `git describe` name the Citrus release on the About screen. It keeps the module path
+at `core/src/foss/golang/clash` (pinned to `dev` commit `26a94ac980ed1873795451b16b21247d304bd0a8` (2026-12-22):
+the mihomo Alpha `90a5d27b` sync, [Citrus#225](https://github.com/getmikan/Citrus/pull/225), and the Naive inbound
+fix, [Citrus#226](https://github.com/getmikan/Citrus/pull/226)). Citrus tags its betas on `main`, which `dev` does not
+descend from, so a `dev` commit reaches no Citrus release tag and the About screen names it `Citrus dev · <commit>`;
+pin a tag's commit instead when the app should name a Citrus release. It keeps the module path
 `github.com/metacubex/mihomo`, so the bridge imports stay as they are. Citrus' own `replace`
 directives (utls, http, tls, smux forks) must be repeated in `core/src/main/golang/go.mod` and
 `core/src/foss/golang/go.mod`: Go applies `replace` only in the main module. The subscription
