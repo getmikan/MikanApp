@@ -72,9 +72,9 @@ subprojects {
             minSdk = if (isApp && isAppBundleBuild) 24 else 23
             targetSdk = 36
 
-            versionName = "0.2.1"
+            versionName = "0.3.0"
             // Keep Android's update counter increasing when resetting the fork's display version.
-            versionCode = 10201032
+            versionCode = 10201033
 
             resValue("string", "release_name", "v$versionName")
             resValue("integer", "release_code", "$versionCode")
