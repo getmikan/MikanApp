@@ -4,6 +4,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ChainTypeTest {
@@ -12,6 +13,14 @@ class ChainTypeTest {
             val type = Json.decodeFromString<Proxy.Type>("\"$wire\"")
             assertEquals(Proxy.Type.Chain, type)
             assertTrue(type.group)
+        }
+    }
+
+    @Test fun citrusOutboundTypesAreKnownLeaves() {
+        for ((wire, expected) in listOf("Naive" to Proxy.Type.Naive, "Desync" to Proxy.Type.Desync)) {
+            val type = Json.decodeFromString<Proxy.Type>("\"$wire\"")
+            assertEquals(expected, type)
+            assertFalse(type.group)
         }
     }
 

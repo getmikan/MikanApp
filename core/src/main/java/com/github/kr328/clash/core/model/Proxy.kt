@@ -42,12 +42,14 @@ data class Proxy(
         Tuic(false),
         WireGuard(false),
         Dns(false),
+        Desync(false),
         Ssh(false),
         Mieru(false),
         AnyTLS(false),
         Sudoku(false),
         Masque(false),
         TrustTunnel(false),
+        Naive(false),
         ShadowQuic(false),
         OpenVPN(false),
         Tailscale(false),
@@ -75,10 +77,11 @@ data class Proxy(
          *
          * The entries above mirror `AdapterType.String()` in the engine
          * (`core/src/foss/golang/clash/constant/adapters.go`) and are in sync
-         * as of mihomo v1.19.31. Matching is case-insensitive, so only the
-         * spelling has to line up. Re-check that file after every core bump:
-         * an untracked type still works and stays selectable, it just renders
-         * without a protocol chip (`showBadge = typeName != "Unknown"`).
+         * as of Citrus with mihomo Alpha 90a5d27 (Desync, Naive). Matching is
+         * case-insensitive, so only the spelling has to line up. Re-check that
+         * file after every core bump: an untracked type still works and stays
+         * selectable, it just renders without a protocol chip
+         * (`showBadge = typeName != "Unknown"`).
          */
         internal object FallbackSerializer : KSerializer<Type> {
             override val descriptor =
