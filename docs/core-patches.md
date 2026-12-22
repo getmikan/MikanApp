@@ -1,7 +1,7 @@
 # Core patch series
 
 The core is [Citrus](https://github.com/getmikan/Citrus), Mikan's mihomo fork, checked out unmodified
-at `core/src/foss/golang/clash` (pinned to `dev` commit `26a94ac980ed1873795451b16b21247d304bd0a8` (2026-12-22):
+at `core/src/foss/golang/clash` (pinned to `dev` commit `902ad5c2de682d02fb38264bbb17548916da18f1` (2026-12-22):
 the mihomo Alpha `90a5d27b` sync, [Citrus#225](https://github.com/getmikan/Citrus/pull/225), and the Naive inbound
 fix, [Citrus#226](https://github.com/getmikan/Citrus/pull/226)). Citrus tags its betas on `main`, which `dev` does not
 descend from, so a `dev` commit reaches no Citrus release tag and the About screen names it `Citrus dev · <commit>`;
