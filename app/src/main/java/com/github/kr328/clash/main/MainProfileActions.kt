@@ -237,7 +237,7 @@ internal class MainProfileActions(
 
     fun forceUpdate(scope: CoroutineScope, design: MainDesign, profile: Profile, scheduleRefresh: () -> Unit) {
         scope.launch {
-            if (!profile.imported || profile.type != Profile.Type.Url) {
+            if (!profile.imported || (profile.type != Profile.Type.Url && !profile.isDesyncOnly)) {
                 design.cancelSubscriptionUpdate(profile.uuid)
                 design.showToast(R.string.subscription_update_unavailable, ToastDuration.Long)
                 return@launch
