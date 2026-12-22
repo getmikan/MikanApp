@@ -154,7 +154,14 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
                         localProxy = localProxySettings(),
                     )
                     if (subscriptionChain != null) sessionOverride.mode = TunnelState.Mode.Global
-                    if (hardened || subscriptionChain != null) {
+                    // Desync only: the profile has no nodes, so Global would push every app through
+                    // the first desync proxy. Its config says `mode: rule`; keep the session on it.
+                    val desyncPinned = subscriptionChain == null && active.desyncSettings != null &&
+                        sessionOverride.mode == TunnelState.Mode.Global
+                    if (desyncPinned) {
+                        sessionOverride.mode = TunnelState.Mode.Rule
+                    }
+                    if (hardened || desyncPinned || subscriptionChain != null) {
                         Clash.patchOverride(Clash.OverrideSlot.Session, sessionOverride)
                     }
                 }

@@ -14,12 +14,14 @@ import com.github.kr328.clash.service.data.Selection
 import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.model.ConfigScriptFailure
 import com.github.kr328.clash.service.model.ConfigScriptState
+import com.github.kr328.clash.service.model.DesyncProfileSettings
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.model.ProxyGroupPreviewRow
 import com.github.kr328.clash.service.model.ProxyTransportInfo
 import com.github.kr328.clash.service.remote.IFetchObserver
 import com.github.kr328.clash.service.remote.IProfileManager
 import com.github.kr328.clash.service.store.ServiceStore
+import com.github.kr328.clash.service.util.DesyncProfileConfig
 import com.github.kr328.clash.service.util.ProfileComposer
 import com.github.kr328.clash.service.util.ProfileUpdateTasks
 import com.github.kr328.clash.service.util.RawConfigEdit
@@ -124,6 +126,7 @@ class ProfileManager(private val context: Context) : IProfileManager,
                 expire = imported.expire,
                 profileOrder = profileOrder,
                 ageSecretKey = imported.ageSecretKey,
+                desyncSettings = imported.desyncSettings,
             )
 
             PendingDao().insert(pending)
@@ -169,6 +172,7 @@ class ProfileManager(private val context: Context) : IProfileManager,
                     expire = 0,
                     profileOrder = imported.profileOrder,
                     ageSecretKey = ageSecretKey?.takeIf { it.isNotBlank() },
+                    desyncSettings = imported.desyncSettings,
                 )
             )
         } else {
@@ -229,7 +233,10 @@ class ProfileManager(private val context: Context) : IProfileManager,
         updateTasks.run(uuid) {
             val imported = ImportedDao().queryByUUID(uuid)
                 ?: throw FileNotFoundException("Profile no longer exists")
-            require(imported.type == Profile.Type.Url) { "Only URL subscriptions can be updated" }
+            // Url: fetch. Desync only: regenerate from the stored settings.
+            require(imported.type == Profile.Type.Url || imported.desyncSettings != null) {
+                "Only URL subscriptions and Desync-only profiles can be updated"
+            }
             try {
                 ProfileProcessor.update(context, uuid, callback)
                 if (imported.source.startsWith("https://", true)) SubscriptionHeaderSync(context).updateFlow(imported)
@@ -524,6 +531,64 @@ class ProfileManager(private val context: Context) : IProfileManager,
         if (store.isActiveFor(uuid) || manifest.hasPolicy()) manifest.toJson() else null
     }
 
+    /**
+     * A "Desync only" draft: a [Profile.Type.File] profile whose config.yaml [ProfileProcessor]
+     * generates from [settingsJson] on commit. The caller commits it like any other draft.
+     */
+    override suspend fun createDesyncOnly(name: String, settingsJson: String): UUID {
+        val settings = DesyncProfileSettings.decode(settingsJson)
+            ?: throw IllegalArgumentException("malformed desync settings")
+        val uuid = generateProfileUUID()
+        profileOrderLock.withLock {
+            PendingDao().insert(
+                Pending(
+                    uuid = uuid,
+                    name = name,
+                    type = Profile.Type.File,
+                    source = "",
+                    interval = 0,
+                    upload = 0,
+                    total = 0,
+                    download = 0,
+                    expire = 0,
+                    profileOrder = nextProfileOrder(),
+                    desyncSettings = settings.encode(),
+                ),
+            )
+        }
+
+        context.pendingDir.resolve(uuid.toString()).apply {
+            deleteRecursively()
+            mkdirs()
+            resolve("providers").mkdir()
+        }
+
+        return uuid
+    }
+
+    override suspend fun checkDesyncSettings(settingsJson: String): String? = withContext(Dispatchers.IO) {
+        val settings = DesyncProfileSettings.decode(settingsJson) ?: return@withContext "malformed desync settings"
+        DesyncProfileConfig.check(settings)
+    }
+
+    override suspend fun updateDesyncSettings(uuid: UUID, settingsJson: String): String? {
+        val settings = DesyncProfileSettings.decode(settingsJson) ?: return "malformed desync settings"
+        val error = withContext(Dispatchers.IO) { DesyncProfileConfig.check(settings) }
+        if (error != null) return error
+        val encoded = settings.encode()
+        withContext(Dispatchers.IO) {
+            val imported = ImportedDao().queryByUUID(uuid)
+                ?: throw IllegalArgumentException("profile $uuid not found")
+            require(imported.desyncSettings != null) { "profile $uuid is not a desync-only profile" }
+            ImportedDao().update(imported.copy(desyncSettings = encoded))
+            PendingDao().queryByUUID(uuid)?.let { PendingDao().update(it.copy(desyncSettings = encoded)) }
+        }
+        // Regenerate + compose + engine gate (serialized with other updates by the processor's
+        // lock, not skipped like a duplicate tap); announces the change, so a running core reloads it.
+        ProfileProcessor.update(context, uuid, null)
+        return null
+    }
+
     override suspend fun brandLogoPathFor(uuid: UUID, darkTheme: Boolean): String? = withContext(Dispatchers.IO) {
         val store = BrandStore(context)
         if (!store.isActiveFor(uuid)) return@withContext null
@@ -566,6 +631,7 @@ class ProfileManager(private val context: Context) : IProfileManager,
             imported != null,
             pending != null,
             ageSecretKey = pending?.ageSecretKey ?: imported?.ageSecretKey,
+            desyncSettings = pending?.desyncSettings ?: imported?.desyncSettings,
         )
     }
 

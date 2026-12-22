@@ -16,6 +16,20 @@ import com.github.kr328.clash.design.util.toBytesString
 import com.github.kr328.clash.service.model.Profile
 
 /** SVG → [ImageView.setImageBitmap] at the view's pixel width; emoji/globe fallbacks otherwise. */
+/** The node row's icon for a Desync-only profile: its strategy, not a server. */
+internal fun bindMainDesyncIcon(context: Context, binding: DesignMainBinding) {
+    val image = binding.mainActiveNodeFlag
+    binding.mainActiveNodeFlagEmoji.visibility = View.GONE
+    image.visibility = View.VISIBLE
+    image.scaleType = ImageView.ScaleType.FIT_CENTER
+    val pad = (9 * context.resources.displayMetrics.density).toInt()
+    image.setPadding(pad, pad, pad, pad)
+    image.setImageResource(R.drawable.ic_baseline_bolt)
+    image.imageTintList = ColorStateList.valueOf(
+        context.resolveThemedColor(androidx.appcompat.R.attr.colorPrimary),
+    )
+}
+
 internal fun bindMainNodeFlag(context: Context, binding: DesignMainBinding, flag: ParsedFlag?) {
     val image = binding.mainActiveNodeFlag
     val emoji = binding.mainActiveNodeFlagEmoji

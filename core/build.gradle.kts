@@ -186,6 +186,8 @@ val goTestNativeSnapshot by tasks.registering(Exec::class) {
         // The headers a download keeps for the app: a mikan panel's that miss the allowlist
         // never reach it, and nothing else would tell.
         "./native/config/fetchheaders/...",
+        // Desync: the catalog, the generated profiles and the overlay, checked by the engine.
+        "./native/desync/...",
         // Tests shipped inside the patch series run against the patched tree, so a
         // patch that applied but no longer does what it claims fails here.
         "github.com/metacubex/mihomo/adapter/outbound",
@@ -193,6 +195,9 @@ val goTestNativeSnapshot by tasks.registering(Exec::class) {
         "github.com/metacubex/mihomo/transport/trusttunnel",
         "github.com/metacubex/mihomo/transport/xdrive",
         "github.com/metacubex/mihomo/component/geodata",
+        // The strategy catalog the desync bridge (native/desync) serves; pure Go. The
+        // library's socket-level tests stay in its own CI.
+        "github.com/Nemu-x/desync/presets",
     )
     dependsOn(applyCorePatches)
 
@@ -201,6 +206,7 @@ val goTestNativeSnapshot by tasks.registering(Exec::class) {
     inputs.dir("src/main/golang/native/useragent")
     inputs.dir("src/main/golang/native/reality")
     inputs.dir("src/main/golang/native/config/fetchheaders")
+    inputs.dir("src/main/golang/native/desync")
     // Re-run against a bumped core too: the test exercises mihomo itself
     // (module `cfa`, `replace mihomo => ../../foss/golang/clash`).
     inputs.property("mihomoCommit", mihomoHead)
