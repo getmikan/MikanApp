@@ -31,12 +31,16 @@ internal object AboutVersions {
     val core: String by lazy { coreLabel(CoreBuildConfig.CORE_NAME, CoreBuildConfig.CORE_TAG,
         CoreBuildConfig.CITRUS_TAG, CoreBuildConfig.CORE_REVISION) }
 
-    /** "Citrus 1.0.0-beta.2" for a Citrus core, "Mihomo 1.19.32" for upstream mihomo. */
+    /**
+     * "Citrus 1.0.0-beta.2" for a Citrus core, "Mihomo 1.19.32" for upstream mihomo. A Citrus
+     * `dev` commit reaches no release tag (Citrus tags its betas on `main`), so it is "Citrus dev".
+     */
     fun coreLabel(name: String, mihomoTag: String, citrusTag: String, revision: String = ""): String {
         if (name == "Citrus") {
             val raw = citrusTag.replace("_", "-")
-            val version = citrusVersion.find(raw)?.groupValues?.get(1) ?: raw.ifBlank { "—" }
             val ref = revision.takeIf { it.matches(Regex("[0-9a-fA-F]{8,40}")) }?.take(8)
+            val version = citrusVersion.find(raw)?.groupValues?.get(1)
+                ?: raw.ifBlank { if (ref != null) "dev" else "—" }
             return "Citrus $version" + (ref?.let { " · $it" } ?: "")
         }
         val raw = mihomoTag.replace("_", "-")

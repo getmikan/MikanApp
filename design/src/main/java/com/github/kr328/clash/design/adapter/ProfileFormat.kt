@@ -59,7 +59,7 @@ internal fun <V> uniqueGroupMatch(candidates: Map<String, V>, name: String): V? 
  * `adapter/parser.go`, which are not the same as the wire names [Proxy.Type] is
  * modelled on (`gost-relay` here vs `GostRelay` from `AdapterType.String()`); the
  * short aliases (`ss`, `hy2`, `wg`, …) are ours, for hand-written configs.
- * In sync with mihomo v1.19.31 — re-check `parser.go` after every core bump.
+ * In sync with Citrus as of mihomo Alpha 90a5d27 — re-check `parser.go` after every core bump.
  */
 internal fun proxyTypeFromYamlName(raw: String?): Proxy.Type = when (raw?.trim()?.lowercase()) {
     "ss", "shadowsocks" -> Proxy.Type.Shadowsocks
@@ -81,12 +81,14 @@ internal fun proxyTypeFromYamlName(raw: String?): Proxy.Type = when (raw?.trim()
     "sudoku" -> Proxy.Type.Sudoku
     "masque" -> Proxy.Type.Masque
     "trusttunnel" -> Proxy.Type.TrustTunnel
+    "naive" -> Proxy.Type.Naive
     "openvpn" -> Proxy.Type.OpenVPN
     "tailscale" -> Proxy.Type.Tailscale
     "zerotier" -> Proxy.Type.ZeroTier
     "easytier" -> Proxy.Type.EasyTier
     "gost-relay" -> Proxy.Type.GostRelay
     "direct" -> Proxy.Type.Direct
+    "desync" -> Proxy.Type.Desync
     "reject" -> Proxy.Type.Reject
     "dns" -> Proxy.Type.Dns
     "chain" -> Proxy.Type.Chain
@@ -123,9 +125,9 @@ internal fun protocolFamilyColor(typeName: String): Int = when (typeName.lowerca
     "tuic", "anytls", "masque", "shadowquic" -> R.color.proto_tuic
     "shadowsocks", "shadowsocksr", "snell", "socks5", "mieru", "sudoku", "ssh" ->
         R.color.proto_shadowsocks
-    "http", "gostrelay" -> R.color.proto_http
+    "http", "gostrelay", "naive" -> R.color.proto_http
     "wireguard", "trusttunnel", "tailscale", "zerotier", "easytier", "openvpn" -> R.color.proto_wireguard
-    "direct" -> R.color.proto_tcp
+    "direct", "desync" -> R.color.proto_tcp
     else -> R.color.proto_default
 }
 
