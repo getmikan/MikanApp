@@ -25,6 +25,7 @@ import com.github.kr328.clash.service.util.MergeEngineVerdict
 import com.github.kr328.clash.service.util.ConfigComposer
 import com.github.kr328.clash.service.util.ConfigScriptException
 import com.github.kr328.clash.service.util.ConfigScriptPolicy
+import com.github.kr328.clash.service.util.DesyncOverlayPolicy
 import com.github.kr328.clash.service.util.DesyncProfileConfig
 import com.github.kr328.clash.service.util.GeoDataSources
 import com.github.kr328.clash.service.util.ProfileComposer
@@ -452,6 +453,7 @@ object ProfileProcessor {
                             realityCompat = serviceStore.realityComposeRewrite,
                             scriptRunner = ConfigScriptPolicy.runnerFor(context, snapshot.uuid, snapshot.name),
                             appRouting = appRouting,
+                            desyncRunner = DesyncOverlayPolicy.runnerFor(context, snapshot.uuid),
                         )
                     } catch (e: ConfigScriptException) {
                         Log.w("User script failed (${e.error.code}) for ${snapshot.uuid}; updating without it: ${e.message}")
@@ -461,6 +463,7 @@ object ProfileProcessor {
                             serviceStore.proxyHardeningMode,
                             realityCompat = serviceStore.realityComposeRewrite,
                             appRouting = appRouting,
+                            desyncRunner = DesyncOverlayPolicy.runnerFor(context, snapshot.uuid),
                         )
                     }
                     // Runtime engine gate (§config-engine-gate): NEVER apply a config the engine

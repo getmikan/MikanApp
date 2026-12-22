@@ -33,6 +33,7 @@ object ProfileOverlay {
         scriptRunner: ConfigScriptRunner = ConfigScriptRunner.Disabled,
         realityCompat: Boolean = false,
         appRouting: AppRoutingConfig = AppRoutingConfig.Empty,
+        desyncRunner: DesyncOverlayRunner = DesyncOverlayRunner.Disabled,
     ): Boolean {
         ProfileMigration.migrateIfNeeded(
             profileDir = profileDir,
@@ -55,6 +56,7 @@ object ProfileOverlay {
             scriptRunner = scriptRunner,
             realityCompat = realityCompat,
             appRouting = appRouting,
+            desyncRunner = desyncRunner,
         )
     }
 
@@ -69,6 +71,7 @@ object ProfileOverlay {
         importedDir: File,
         store: ServiceStore,
         scriptRunner: ConfigScriptRunner = ConfigScriptRunner.Disabled,
+        desyncRunner: DesyncOverlayRunner = DesyncOverlayRunner.Disabled,
     ): Boolean {
         val rulesStateJson = File(profileDir, "rules_state.json")
             .takeIf { it.isFile }
@@ -93,6 +96,7 @@ object ProfileOverlay {
             realityCompat = store.realityComposeRewrite,
             // importedDir is filesDir/imported; the routing settings live in filesDir.
             appRouting = AppRoutingStore(importedDir.parentFile ?: importedDir).loadConfig(),
+            desyncRunner = desyncRunner,
         )
     }
 }

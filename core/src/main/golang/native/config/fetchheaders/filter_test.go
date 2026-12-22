@@ -41,6 +41,7 @@ func TestFilterPersistsOperatorPolicyHeaders(t *testing.T) {
 		"X-Auto-Connect":              {"boot, open"},
 		"X-Subscription-Url":          {"https://new.example.com/sub/1"},
 		"X-Subscription-Fallback-Url": {"https://spare.example.net/sub/1"},
+		"X-Desync":                    {"deny"},
 	})
 
 	want := map[string]string{
@@ -50,6 +51,7 @@ func TestFilterPersistsOperatorPolicyHeaders(t *testing.T) {
 		"x-auto-connect":              "boot, open",
 		"x-subscription-url":          "https://new.example.com/sub/1",
 		"x-subscription-fallback-url": "https://spare.example.net/sub/1",
+		"x-desync":                    "deny",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("policy headers not persisted: %#v", got)

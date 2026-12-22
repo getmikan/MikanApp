@@ -57,6 +57,7 @@ class ProfileManager(private val context: Context) : IProfileManager,
     private val profileOrderLock = Mutex()
 
     private val updateTasks = ProfileUpdateTasks()
+    private val desyncOverlay = ProfileDesyncOverlay(context, store, env.userLayerStore)
 
     init {
         launch {
@@ -588,6 +589,11 @@ class ProfileManager(private val context: Context) : IProfileManager,
         ProfileProcessor.update(context, uuid, null)
         return null
     }
+
+    override suspend fun readDesyncOverlay(uuid: UUID): String = desyncOverlay.read(uuid)
+
+    override suspend fun writeDesyncOverlay(uuid: UUID, overlayJson: String): String? =
+        desyncOverlay.write(uuid, overlayJson)
 
     override suspend fun brandLogoPathFor(uuid: UUID, darkTheme: Boolean): String? = withContext(Dispatchers.IO) {
         val store = BrandStore(context)

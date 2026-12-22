@@ -400,6 +400,21 @@ class ServiceStore(context: Context) {
         }.apply()
     }
 
+    /**
+     * Per-profile operator policy for desync on top of the subscription from the `X-Desync`
+     * header (`allow` / `on` / `deny`); null when the operator didn't send it. See
+     * [com.github.kr328.clash.service.util.DesyncOverlayPolicy].
+     */
+    fun subscriptionDesyncPolicyFor(uuid: UUID): String? =
+        rawPrefs.getString("subscription_desync_policy_$uuid", null)
+
+    fun setSubscriptionDesyncPolicyFor(uuid: UUID, value: String?) {
+        rawPrefs.edit().also { e ->
+            if (value.isNullOrBlank()) e.remove("subscription_desync_policy_$uuid")
+            else e.putString("subscription_desync_policy_$uuid", value)
+        }.apply()
+    }
+
     /** Drops every per-profile operator policy on profile delete. */
     /** Per-profile `X-Auto-Connect` default (`boot,open` / `boot` / `open` / `none`), see [com.github.kr328.clash.service.util.AutoConnectPolicy]. */
     fun subscriptionAutoConnectFor(uuid: UUID): String? =
@@ -458,6 +473,7 @@ class ServiceStore(context: Context) {
             .remove("subscription_auto_connect_$uuid")
             .remove("subscription_fallback_url_$uuid")
             .remove("subscription_moved_to_$uuid")
+            .remove("subscription_desync_policy_$uuid")
             .apply()
     }
 
