@@ -35,4 +35,10 @@ class AboutVersionsTest {
         assertEquals("Citrus 1.0.0-beta.2",
             AboutVersions.coreLabel("Citrus", "v1.19.32", "v1.0.0-beta.2", "unknown"))
     }
+
+    @Test fun aDevCommitWithoutReleaseTagIsNamedDev() {
+        assertEquals("Citrus dev · 26a94ac9",
+            AboutVersions.coreLabel("Citrus", "v1.19.32", "", "26a94ac980ed"))
+        assertEquals("Citrus —", AboutVersions.coreLabel("Citrus", "v1.19.32", "", "unknown"))
+    }
 }
