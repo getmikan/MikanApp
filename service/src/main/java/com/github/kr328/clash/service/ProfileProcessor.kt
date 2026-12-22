@@ -367,9 +367,16 @@ object ProfileProcessor {
                     movedTo = fallback
                 }
 
-                val moveTo = SubscriptionUrlMigration.parse(
-                    FetchHeadersFile.readFrom(context.processingDir)?.get(SubscriptionUrlMigration.HEADER_MOVE)
-                )?.takeIf { !SubscriptionUrlMigration.sameUrl(it, movedTo ?: snapshot.source) }
+                // Like the other operator policies, only an https subscription may move itself:
+                // over plain http anyone on the path could redirect it for good.
+                val fetchedFrom = movedTo ?: snapshot.source
+                val moveTo = if (snapshot.type == Profile.Type.Url && fetchedFrom.startsWith("https://", true)) {
+                    SubscriptionUrlMigration.parse(
+                        FetchHeadersFile.readFrom(context.processingDir)?.get(SubscriptionUrlMigration.HEADER_MOVE)
+                    )?.takeIf { !SubscriptionUrlMigration.sameUrl(it, fetchedFrom) }
+                } else {
+                    null
+                }
                 if (moveTo != null) {
                     // Check the new address with a real fetch before switching; on failure keep
                     // this update's result and try again on the next one.
