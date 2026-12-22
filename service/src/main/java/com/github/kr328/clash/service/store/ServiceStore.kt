@@ -134,6 +134,13 @@ class ServiceStore(context: Context) {
         defaultValue = "system"
     )
 
+    // TCP congestion control of the mips stack: "auto" follows the subscription's
+    // tun.congestion-controller, or cubic/reno/bbr/bbr3 by hand. See TunCongestionResolver.
+    var tunCongestionControl by store.string(
+        key = "tun_congestion_control",
+        defaultValue = "auto"
+    )
+
     var dynamicNotification by store.boolean(
         key = "dynamic_notification",
         defaultValue = true
