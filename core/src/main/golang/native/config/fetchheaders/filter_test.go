@@ -35,13 +35,15 @@ func TestFilterPersistsOnlyConsumerAllowlist(t *testing.T) {
 // read them from fetch-headers.json whenever it is fresher than the metadata sync cooldown.
 func TestFilterPersistsOperatorPolicyHeaders(t *testing.T) {
 	got := Filter(map[string][]string{
-		"X-Network-Stack": {"gvisor"},
-		"X-Bypass-Preset": {"ru"},
+		"X-Network-Stack":     {"gvisor"},
+		"X-Bypass-Preset":     {"ru"},
+		"X-Update-On-Connect": {"always"},
 	})
 
 	want := map[string]string{
-		"x-network-stack": "gvisor",
-		"x-bypass-preset": "ru",
+		"x-network-stack":     "gvisor",
+		"x-bypass-preset":     "ru",
+		"x-update-on-connect": "always",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("policy headers not persisted: %#v", got)

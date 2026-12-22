@@ -49,6 +49,11 @@ data class SubscriptionMetadata(
      * tunnel, which must stay a user decision. null = header absent.
      */
     val bypassPreset: String? = null,
+    /**
+     * `X-Update-On-Connect: always`: refetch the subscription on every connect. Without it a
+     * connect refetches only when the timer missed an update. null = header absent.
+     */
+    val updateOnConnect: Boolean? = null,
 ) {
     fun isEmpty(): Boolean =
         supportUrl == null &&
@@ -63,7 +68,8 @@ data class SubscriptionMetadata(
             hwidMaxDevicesReached == null &&
             hwidLimit == null &&
             networkStack == null &&
-            bypassPreset == null
+            bypassPreset == null &&
+            updateOnConnect == null
 }
 
 object SubscriptionMetadataFetcher {
@@ -214,6 +220,8 @@ object SubscriptionMetadataFetcher {
                 "bypass_preset",
             ),
         )
+        val updateOnConnect = header("X-Update-On-Connect", "x-update-on-connect")
+            ?.trim()?.lowercase()?.let { it == "always" || parseBooleanHeader(it) == true }
         val hwidActive = parseBooleanHeader(header("x-hwid-active", "X-HWID-ACTIVE"))
         val hwidNotSupported = parseBooleanHeader(header("x-hwid-not-supported", "X-HWID-NOT-SUPPORTED"))
         val hwidMaxDevicesReached = parseBooleanHeader(
@@ -235,6 +243,7 @@ object SubscriptionMetadataFetcher {
             hwidLimit = hwidLimit,
             networkStack = networkStack,
             bypassPreset = bypassPreset,
+            updateOnConnect = updateOnConnect,
         )
     }
 

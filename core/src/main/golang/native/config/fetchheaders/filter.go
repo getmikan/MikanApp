@@ -44,6 +44,9 @@ var allowlist = map[string]struct{}{
 	// picker, and the main group a pick in one of them points there. Sent to the app that asks for
 	// them with X-Mikan-Features: sections.
 	"x-mikan-sections": {},
+	// X-Update-On-Connect: always: refetch the subscription on every connect
+	// (ProfileReceiver.updateOnConnect).
+	"x-update-on-connect": {},
 	// When the profile was made, by the panel's clock (WithDate): a mikan panel's POST app/reach
 	// takes it as the time of the profile the app checked (MikanPanel.kt).
 	"date": {},

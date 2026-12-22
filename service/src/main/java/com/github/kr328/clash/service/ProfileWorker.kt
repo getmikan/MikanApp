@@ -111,6 +111,9 @@ class ProfileWorker : BaseService() {
 
             ProfileReceiver.scheduleNext(this, imported)
         } catch (e: Exception) {
+            // Without a retry one failure ended the timer until the process restarted.
+            ProfileReceiver.scheduleRetry(this, imported)
+
             failed(imported.uuid, imported.name, e)
         }
     }
