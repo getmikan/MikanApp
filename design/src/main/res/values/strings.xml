@@ -1713,7 +1713,7 @@ Password: %4$s</string>
     <string name="desync_only_summary">No subscription needed: open YouTube, Discord and other blocked sites directly.</string>
     <string name="desync_only_badge">Desync only · no VPN</string>
     <string name="desync_profile_default_name">Desync</string>
-    <string name="desync_setup_intro">Desync needs no VPN server. ClashFest still runs as the device VPN so it can see app traffic, but the services you pick go &lt;b&gt;directly&lt;/b&gt; to their own servers, with the first message of each connection sent in a shape that some blocking systems fail to read. Everything else goes direct, untouched.&lt;br/&gt;&lt;br/&gt;It works against some kinds of blocking and not others. If a service still does not open, try another strategy in the profile’s Desync settings.</string>
+    <string name="desync_setup_intro">Desync needs no VPN server. Mikan still runs as the device VPN so it can see app traffic, but the services you pick go &lt;b&gt;directly&lt;/b&gt; to their own servers, with the first message of each connection sent in a shape that some blocking systems fail to read. Everything else goes direct, untouched.&lt;br/&gt;&lt;br/&gt;It works against some kinds of blocking and not others. If a service still does not open, try another strategy in the profile’s Desync settings.</string>
     <string name="desync_services">Services</string>
     <string name="desync_custom_domains">Custom domains</string>
     <string name="desync_custom_domains_placeholder">None. Subdomains are included.</string>

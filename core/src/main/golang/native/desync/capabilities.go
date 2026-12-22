@@ -1,5 +1,5 @@
-// Package desync is the bridge side of the `type: desync` outbound (core patch
-// 0021, github.com/Nemu-x/desync): what the library can do on this device, its
+// Package desync is the bridge side of the `type: desync` outbound (native in
+// Citrus, github.com/Nemu-x/desync): what the library can do on this device, its
 // strategy catalog in the outbound's YAML form, the runtime state of the
 // desync proxies of the loaded profile, and a generator for a profile that
 // routes chosen services through desync and everything else DIRECT.
@@ -17,7 +17,7 @@ import (
 )
 
 // LibraryModule is the module path of the desync library; its version is the
-// one go.mod of cfa and foss pins (see docs/core-patches.md).
+// one Citrus pins, and so the go.mod of cfa and foss (see docs/core-patches.md).
 const LibraryModule = "github.com/Nemu-x/desync"
 
 // capabilitiesNote says how to read Capabilities.

@@ -21,9 +21,12 @@ type ProxyStatus struct {
 	// Desync is the outbound's "desync" object: strategy, tcp and udp
 	// options as applied, udp.counters and tcp.fake.last-ttl.
 	Desync json.RawMessage `json:"desync"`
-	// DNSFallbacks counts profile-resolver retries (dns-fallback only).
+	// DNSFallbacks counts profile-resolver retries (dns-fallback only):
+	// Citrus' desync.dns-fallbacks.
 	DNSFallbacks *uint64 `json:"dnsFallbacks,omitempty"`
-	// UDPDiagnostics is the outbound's desyncUDP object (udp only).
+	// UDPDiagnostics is the outbound's desync.udp object (udp only): its
+	// options, counters, per-peer activity and, with stable-binding, the
+	// shared sockets.
 	UDPDiagnostics json.RawMessage `json:"udpDiagnostics,omitempty"`
 }
 
@@ -105,22 +108,34 @@ func collectStatus(proxies map[string]C.Proxy, providers map[string]P.ProxyProvi
 			return
 		}
 		var fields struct {
-			Alive          bool            `json:"alive"`
-			Desync         json.RawMessage `json:"desync"`
-			DNSFallbacks   *uint64         `json:"desyncDNSFallbacks"`
-			UDPDiagnostics json.RawMessage `json:"desyncUDP"`
+			Alive  bool            `json:"alive"`
+			Desync json.RawMessage `json:"desync"`
 		}
 		if json.Unmarshal(raw, &fields) != nil || len(fields.Desync) == 0 {
 			return
 		}
-		out.Proxies = append(out.Proxies, ProxyStatus{
-			Name:           p.Name(),
-			Provider:       providerName,
-			Alive:          fields.Alive,
-			Desync:         fields.Desync,
-			DNSFallbacks:   fields.DNSFallbacks,
-			UDPDiagnostics: fields.UDPDiagnostics,
-		})
+		// Citrus keeps the diagnostics inside the desync object.
+		var diag struct {
+			DNSFallback  bool            `json:"dns-fallback"`
+			DNSFallbacks *uint64         `json:"dns-fallbacks"`
+			UDP          json.RawMessage `json:"udp"`
+		}
+		if json.Unmarshal(fields.Desync, &diag) != nil {
+			return
+		}
+		st := ProxyStatus{
+			Name:     p.Name(),
+			Provider: providerName,
+			Alive:    fields.Alive,
+			Desync:   fields.Desync,
+		}
+		if diag.DNSFallback {
+			st.DNSFallbacks = diag.DNSFallbacks
+		}
+		if len(diag.UDP) > 0 && string(diag.UDP) != "null" {
+			st.UDPDiagnostics = diag.UDP
+		}
+		out.Proxies = append(out.Proxies, st)
 	}
 	for _, p := range proxies {
 		add(p, "")

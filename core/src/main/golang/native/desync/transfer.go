@@ -1,6 +1,6 @@
 package desync
 
-// Transfer check of automatic strategy selection (core patches 0024/0025).
+// Transfer check of automatic strategy selection (Citrus' route.ProxyTransfer).
 //
 // A route's fallback group picks its candidate with the engine's delay test, a
 // HEAD over HTTP/1.1 that passes once the response headers arrive. Some

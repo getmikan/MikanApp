@@ -1633,7 +1633,7 @@
     <string name="desync_only_summary">无需订阅：直接打开 YouTube、Discord 等被封锁的网站。</string>
     <string name="desync_only_badge">仅 Desync · 无 VPN</string>
     <string name="desync_profile_default_name">Desync</string>
-    <string name="desync_setup_intro">Desync 不需要 VPN 服务器。ClashFest 仍以设备 VPN 的方式运行以便看到应用流量，但所选服务会&lt;b&gt;直接&lt;/b&gt;连接到它们自己的服务器，每个连接的第一条消息会以部分封锁系统无法识别的形式发送。其他流量直接连接，不做改动。&lt;br/&gt;&lt;br/&gt;它对某些封锁方式有效，对另一些无效。如果服务仍然打不开，请在该配置的 Desync 设置中换一种策略。</string>
+    <string name="desync_setup_intro">Desync 不需要 VPN 服务器。Mikan 仍以设备 VPN 的方式运行以便看到应用流量，但所选服务会&lt;b&gt;直接&lt;/b&gt;连接到它们自己的服务器，每个连接的第一条消息会以部分封锁系统无法识别的形式发送。其他流量直接连接，不做改动。&lt;br/&gt;&lt;br/&gt;它对某些封锁方式有效，对另一些无效。如果服务仍然打不开，请在该配置的 Desync 设置中换一种策略。</string>
     <string name="desync_services">服务</string>
     <string name="desync_custom_domains">自定义域名</string>
     <string name="desync_custom_domains_placeholder">无。子域名会自动包含。</string>

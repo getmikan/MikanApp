@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Bridge shapes of the `type: desync` outbound (core patch 0021, see
+ * Bridge shapes of the `type: desync` outbound (native in Citrus, see
  * docs/core-patches.md); the Go side is `cfa/native/desync`.
  */
 

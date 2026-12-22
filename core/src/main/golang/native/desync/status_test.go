@@ -65,6 +65,34 @@ func TestCollectStatusDNSFallback(t *testing.T) {
 	}
 }
 
+// Citrus reports the udp diagnostics inside its desync object; the status
+// passes them on as udpDiagnostics.
+func TestCollectStatusUDPDiagnostics(t *testing.T) {
+	d, err := adapter.ParseProxy(map[string]any{
+		"name": "du", "type": "desync", "tlsrec": "1+s",
+		"udp": map[string]any{"ttl": 3, "repeats": 2},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := collectStatus(map[string]C.Proxy{"du": d}, nil)
+	if len(st.Proxies) != 1 || st.Proxies[0].DNSFallbacks != nil {
+		t.Fatalf("status = %+v", st)
+	}
+	var udp struct {
+		TTL      int            `json:"ttl"`
+		Repeats  int            `json:"repeats"`
+		Counters map[string]any `json:"counters"`
+		Activity []any          `json:"activity"`
+	}
+	if err := json.Unmarshal(st.Proxies[0].UDPDiagnostics, &udp); err != nil {
+		t.Fatalf("udpDiagnostics = %s: %v", st.Proxies[0].UDPDiagnostics, err)
+	}
+	if udp.TTL != 3 || udp.Repeats != 2 || udp.Counters == nil {
+		t.Fatalf("udpDiagnostics = %s", st.Proxies[0].UDPDiagnostics)
+	}
+}
+
 // The routes of an automatic profile, read off the engine's own parse of the
 // generated YAML: one per fallback group, using its first candidate before
 // any check ran.

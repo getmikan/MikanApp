@@ -7,7 +7,7 @@ import (
 	"cfa/native/desync"
 )
 
-// The `type: desync` outbound (core patch 0021) for the Desync UI. Status
+// The `type: desync` outbound (native in Citrus) for the Desync UI. Status
 // comes through the bridge because Android serves no /proxies.
 
 // desyncCapabilities returns desync.Capabilities as JSON: what the desync
