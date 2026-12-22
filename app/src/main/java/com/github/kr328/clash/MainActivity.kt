@@ -39,6 +39,7 @@ import com.github.kr328.clash.remote.Remote
 import com.github.kr328.clash.remote.StatusClient
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.util.ChangeBus
+import com.github.kr328.clash.util.removeStaleMainTasks
 import com.github.kr328.clash.util.shouldPollHomeTraffic
 import com.github.kr328.clash.util.showProfileQuickEditSheet
 import com.github.kr328.clash.util.withProfile
@@ -592,6 +593,7 @@ class MainActivity : BaseActivity<MainDesign>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        removeStaleMainTasks()
 
         // TV: BACK on a non-Home tab returns to Home first; on Home it exits as usual.
         if (isTelevision()) {
