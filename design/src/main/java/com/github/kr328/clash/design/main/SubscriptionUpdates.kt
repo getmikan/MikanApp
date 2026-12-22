@@ -17,8 +17,10 @@ internal class SubscriptionUpdates(
     private val feedback: (Int, ToastDuration) -> Unit,
 ) {
     fun request(profile: Profile) {
+        // A Desync-only profile is a File profile, but its update regenerates the config from its
+        // settings, so the Home card offers it (same rule as renderActiveProfileCard).
         val result = beginSubscriptionUpdateRequest(state, profile.uuid,
-            profile.imported && profile.type == Profile.Type.Url) { dispatch(profile) }
+            profile.imported && (profile.type == Profile.Type.Url || profile.isDesyncOnly)) { dispatch(profile) }
         render(profile.uuid)
         feedback(when (result) {
             SubscriptionUpdateRequestResult.Started -> R.string.subscription_updating

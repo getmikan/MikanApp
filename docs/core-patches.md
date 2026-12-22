@@ -1,9 +1,10 @@
 # Core patch series
 
 The core is [Citrus](https://github.com/getmikan/Citrus), Mikan's mihomo fork, checked out unmodified
-at `core/src/foss/golang/clash` (pinned to `dev` commit `902ad5c2de682d02fb38264bbb17548916da18f1` (2026-12-22):
-the mihomo Alpha `90a5d27b` sync, [Citrus#225](https://github.com/getmikan/Citrus/pull/225), and the Naive inbound
-fix, [Citrus#226](https://github.com/getmikan/Citrus/pull/226)). Citrus tags its betas on `main`, which `dev` does not
+at `core/src/foss/golang/clash` (pinned to `dev` commit `90f5db08cee6565a9d9eab0d16fbb62667bbc10a` (2026-12-22):
+the mihomo Alpha `90a5d27b` sync, [Citrus#225](https://github.com/getmikan/Citrus/pull/225), the Naive inbound
+fix, [Citrus#226](https://github.com/getmikan/Citrus/pull/226), and the desync additions,
+[Citrus#227](https://github.com/getmikan/Citrus/pull/227)). Citrus tags its betas on `main`, which `dev` does not
 descend from, so a `dev` commit reaches no Citrus release tag and the About screen names it `Citrus dev · <commit>`;
 pin a tag's commit instead when the app should name a Citrus release. It keeps the module path
 `github.com/metacubex/mihomo`, so the bridge imports stay as they are. Citrus' own `replace`
@@ -73,6 +74,15 @@ REALITY client version (per proxy, `client-version`), the X25519MLKEM768 key sha
 `support-x25519mlkem768: false` per proxy for old servers), and the TrustTunnel fixes (one TLS
 connection per pooled client, bounded dial and handshake, HTTP/2 ping of silent sessions). The
 remaining patches are app concerns; upstream them to Citrus when it makes sense there.
+
+Desync needs no patch either. The `type: desync` outbound is Citrus' own, and Citrus#227 added
+what the Desync screens use on top of it: the `dns-fallback`, `reject-quic` and `udp.stable-binding`
+options and the transfer test of automatic strategy selection (`route.ProxyTransfer`). So
+ClashFest's desync patches (0015-0022, 0024, 0025) are not carried. Citrus reports the outbound's diagnostics inside its `desync` object
+(`desync.dns-fallbacks`, `desync.udp.counters` / `activity` / `binding`), where ClashFest's patches
+put them next to it (`desyncDNSFallbacks`, `desyncUDP`); `native/desync/status.go` reads Citrus'
+shape. The desync library version (`github.com/Nemu-x/desync`) is the one Citrus pins, repeated in
+both bridge `go.mod` files by `go mod tidy`.
 
 ### 0001 REALITY: app-wide defaults
 

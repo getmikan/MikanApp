@@ -61,6 +61,12 @@ data class SubscriptionMetadata(
      * null = header absent or unrecognised.
      */
     val autoConnect: String? = null,
+    /**
+     * Operator policy for desync on top of the subscription, from `X-Desync`: `allow` (the user
+     * may turn it on), `on` (on unless the user turns it off) or `deny` (never, the setting is
+     * hidden). null = header absent, which behaves as `allow`. An unrecognised value maps to null.
+     */
+    val desyncPolicy: String? = null,
 ) {
     fun isEmpty(): Boolean =
         supportUrl == null &&
@@ -77,7 +83,8 @@ data class SubscriptionMetadata(
             networkStack == null &&
             bypassPreset == null &&
             updateOnConnect == null &&
-            autoConnect == null
+            autoConnect == null &&
+            desyncPolicy == null
 }
 
 object SubscriptionMetadataFetcher {
@@ -231,6 +238,7 @@ object SubscriptionMetadataFetcher {
         val updateOnConnect = header("X-Update-On-Connect", "x-update-on-connect")
             ?.trim()?.lowercase()?.let { it == "always" || parseBooleanHeader(it) == true }
         val autoConnect = parseAutoConnect(header("X-Auto-Connect", "x-auto-connect"))
+        val desyncPolicy = parseDesyncPolicy(header("X-Desync", "x-desync"))
         val hwidActive = parseBooleanHeader(header("x-hwid-active", "X-HWID-ACTIVE"))
         val hwidNotSupported = parseBooleanHeader(header("x-hwid-not-supported", "X-HWID-NOT-SUPPORTED"))
         val hwidMaxDevicesReached = parseBooleanHeader(
@@ -254,8 +262,13 @@ object SubscriptionMetadataFetcher {
             bypassPreset = bypassPreset,
             updateOnConnect = updateOnConnect,
             autoConnect = autoConnect,
+            desyncPolicy = desyncPolicy,
         )
     }
+
+    /** `X-Desync` value → `allow` / `on` / `deny`, null when absent or unrecognised. */
+    private fun parseDesyncPolicy(raw: String?): String? =
+        raw?.trim()?.lowercase()?.takeIf { it == "allow" || it == "on" || it == "deny" }
 
     /** `X-Auto-Connect` → `boot,open` / `boot` / `open` / `none`, null when absent or unrecognised. */
     private fun parseAutoConnect(raw: String?): String? {

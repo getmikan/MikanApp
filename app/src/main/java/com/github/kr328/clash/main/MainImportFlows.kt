@@ -9,6 +9,7 @@ import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.getSystemService
 import com.github.kr328.clash.CompanionActivity
+import com.github.kr328.clash.DesyncSettingsActivity
 import com.github.kr328.clash.MainActivity
 import com.github.kr328.clash.PropertiesActivity
 import com.github.kr328.clash.common.util.ShareImportSupport
@@ -68,6 +69,17 @@ internal class MainImportFlows(
         view.findViewById<View>(R.id.opt_file).setOnClickListener {
             dialog.dismiss()
             activity.launch { importFromFile(design) }
+        }
+        view.findViewById<View>(R.id.opt_desync).setOnClickListener {
+            dialog.dismiss()
+            activity.launch {
+                // The setup screen creates, commits and activates the profile itself.
+                activity.startActivityForResult(
+                    ActivityResultContracts.StartActivityForResult(),
+                    DesyncSettingsActivity.setupIntent(),
+                )
+                dashboard.fetch(design)
+            }
         }
         // TV: no camera to scan with and no clipboard to paste from; add by URL or file instead.
         if (activity.isTelevision()) {

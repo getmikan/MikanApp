@@ -3,6 +3,7 @@ module cfa
 go 1.26.0
 
 require (
+	github.com/Nemu-x/desync v0.2.1-0.20261029232908-673cbefddb80
 	github.com/dop251/goja v0.0.0-20260806115107-493f22071ef6
 	github.com/metacubex/http v0.1.8
 	github.com/metacubex/mihomo v1.19.32
@@ -15,7 +16,6 @@ require (
 replace github.com/metacubex/mihomo => ../../foss/golang/clash
 
 require (
-	github.com/Nemu-x/desync v0.2.1-0.20261029232908-673cbefddb80 // indirect
 	github.com/RyuaNerin/go-krypto v1.3.0 // indirect
 	github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344 // indirect
 	github.com/ajg/form v1.7.1 // indirect

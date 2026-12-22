@@ -7,6 +7,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.widget.PopupMenu
 import com.github.kr328.clash.ConfigScriptActivity
+import com.github.kr328.clash.DesyncSettingsActivity
 import com.github.kr328.clash.MainActivity
 import com.github.kr328.clash.ProfileConfigActivity
 import com.github.kr328.clash.PropertiesActivity
@@ -60,7 +61,11 @@ internal class MainProfileActions(
         val m = popup.menu
         m.findItem(R.id.profile_menu_set_active).isVisible =
             profile.imported && !profile.active
-        m.findItem(R.id.profile_menu_subscription_sources).isVisible = profile.imported
+        m.findItem(R.id.profile_menu_subscription_sources).isVisible = profile.imported && !profile.isDesyncOnly
+        m.findItem(R.id.profile_menu_desync_settings).apply {
+            isVisible = profile.imported
+            setTitle(if (profile.isDesyncOnly) R.string.desync_settings else R.string.desync_overlay_title)
+        }
         m.findItem(R.id.profile_menu_rules).isVisible = profile.imported
         m.findItem(R.id.profile_menu_duplicate).isVisible = profile.imported
         // TV: the editors (rules, sources, raw config, config script) only with the advanced tools.
@@ -96,6 +101,10 @@ internal class MainProfileActions(
                     if (profile.imported) {
                         activity.startActivity(ProxyProvidersEditorActivity::class.intent.setUUID(profile.uuid))
                     }
+                    true
+                }
+                R.id.profile_menu_desync_settings -> {
+                    activity.startActivity(DesyncSettingsActivity.settingsIntent(profile.uuid))
                     true
                 }
                 R.id.profile_menu_rules -> {
@@ -228,7 +237,7 @@ internal class MainProfileActions(
 
     fun forceUpdate(scope: CoroutineScope, design: MainDesign, profile: Profile, scheduleRefresh: () -> Unit) {
         scope.launch {
-            if (!profile.imported || profile.type != Profile.Type.Url) {
+            if (!profile.imported || (profile.type != Profile.Type.Url && !profile.isDesyncOnly)) {
                 design.cancelSubscriptionUpdate(profile.uuid)
                 design.showToast(R.string.subscription_update_unavailable, ToastDuration.Long)
                 return@launch

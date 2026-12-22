@@ -9,6 +9,7 @@ import com.github.kr328.clash.service.model.ConfigScriptFailure
 import com.github.kr328.clash.service.model.ConfigScriptState
 import com.github.kr328.clash.service.util.ChainEndpoint
 import com.github.kr328.clash.service.util.ConfigScriptPolicy
+import com.github.kr328.clash.service.util.DesyncOverlayPolicy
 import com.github.kr328.clash.service.util.DnsHostsConfig
 import com.github.kr328.clash.service.util.DnsHostsYamlEdit
 import com.github.kr328.clash.service.util.PreviewResourceLimits
@@ -131,6 +132,7 @@ internal class ProfileOverlayOps(
                     scriptRunner = ConfigScriptPolicy.runnerFor(
                         context, uuid, ImportedDao().queryByUUID(uuid)?.name.orEmpty(),
                     ),
+                    desyncRunner = DesyncOverlayPolicy.runnerFor(context, uuid),
                 )
             }.onFailure { Log.w("ConfigScript: overlay refresh failed for $uuid", it) }
             context.sendProfileChanged(uuid)
@@ -284,6 +286,7 @@ internal class ProfileOverlayOps(
                 store.proxyHardeningMode, scriptRunner = ConfigScriptPolicy.runnerFor(context, uuid, profileName),
                 realityCompat = store.realityComposeRewrite,
                 appRouting = com.github.kr328.clash.service.util.AppRoutingStore(context.filesDir).loadConfig(),
+                desyncRunner = DesyncOverlayPolicy.runnerFor(context, uuid),
             ).also { require(Clash.validateProfileBytes(it) == null) }
         }
     }

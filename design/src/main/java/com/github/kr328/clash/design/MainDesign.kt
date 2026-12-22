@@ -18,6 +18,7 @@ import com.github.kr328.clash.design.main.SubscriptionDetailsSheet
 import com.github.kr328.clash.design.main.SubscriptionUpdates
 import com.github.kr328.clash.design.main.HOME_GROUPS_MAX
 import com.github.kr328.clash.design.main.bindAnnouncementCard
+import com.github.kr328.clash.design.main.bindMainDesyncIcon
 import com.github.kr328.clash.design.main.bindMainNodeFlag
 import com.github.kr328.clash.design.main.bindOperatorPage
 import com.github.kr328.clash.design.main.bindServerGroupRows
@@ -341,6 +342,41 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
      * The main header keeps the app name and logo defined in the layout.
      */
     var onOpenBrandUrl: ((String) -> Unit)? = null
+
+    /** Home card "Strategy" row of a Desync-only profile (it has no node to pick). */
+    var onOpenDesyncSettings: ((Profile) -> Unit)? = null
+
+    /** The active profile is Desync only: no nodes, rule mode only (see [renderActiveProfileCard]). */
+    internal var activeProfileDesyncOnly: Boolean = false
+
+    /** Strategy + runtime line for a Desync-only active profile, set by the dashboard's status poll. */
+    internal var desyncStatusLine: String? = null
+
+    /**
+     * True while the Home card shows desync state (a Desync-only profile, or a subscription with
+     * desync on top): the dashboard polls the status only then.
+     */
+    val showsDesyncStatus: Boolean
+        get() = activeProfileDesyncOnly || desyncOverlayLine != null
+
+    /** Subscription profile with desync on top: which services go direct, on the profile meta line. */
+    internal var desyncOverlayLine: String? = null
+
+    suspend fun setDesyncOverlayLine(line: String?) {
+        withContext(Dispatchers.Main) {
+            if (desyncOverlayLine == line) return@withContext
+            desyncOverlayLine = line
+            renderActiveProfileCard(activeProfileForQuickActions)
+        }
+    }
+
+    suspend fun setDesyncStatusLine(line: String?) {
+        withContext(Dispatchers.Main) {
+            if (desyncStatusLine == line) return@withContext
+            desyncStatusLine = line
+            renderActiveProfileCard(activeProfileForQuickActions)
+        }
+    }
     var onOpenAbout: (() -> Unit)? = null
 
     suspend fun applyBrand(holder: com.github.kr328.clash.design.branding.BrandHolder) {
@@ -543,8 +579,20 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     private fun renderActiveProfileCard(profile: Profile?) {
         val p = profile
+        val desyncOnly = p?.isDesyncOnly == true
+        // Also when a Desync-only profile meets a Global mode set elsewhere (saved preference, paired
+        // controller): reconcile flips it back to Rule.
+        if (desyncOnly != activeProfileDesyncOnly || (desyncOnly && currentModeSegment == TunnelState.Mode.Global)) {
+            activeProfileDesyncOnly = desyncOnly
+            if (!desyncOnly) desyncStatusLine = null
+            reconcileGlobalModeForBrand()
+        }
         binding.mainActiveProfileValue.text = p?.name.orEmpty().ifBlank { context.getString(R.string.not_selected) }
-        binding.mainActiveProfileMeta.text = p?.let { profileUsageLabel(context, uiStore, it) }.orEmpty()
+        binding.mainActiveProfileMeta.text = when {
+            p == null -> ""
+            desyncOnly -> context.getString(R.string.desync_only_badge)
+            else -> listOfNotNull(profileUsageLabel(context, uiStore, p), desyncOverlayLine).joinToString("\n")
+        }
         binding.mainActiveProfileMeta.visibility = if (p != null) View.VISIBLE else View.GONE
         // The groups with traffic of their own, under the main traffic; the rest in the sheet.
         val groups = p?.let { profileAdapter.serverGroupsByProfile[it.uuid] }?.groups?.withTraffic.orEmpty()
@@ -553,12 +601,18 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         val more = groups.size - HOME_GROUPS_MAX
         binding.mainActiveProfileGroupsMore.visibility = if (more > 0) View.VISIBLE else View.GONE
         if (more > 0) binding.mainActiveProfileGroupsMore.text = context.getString(R.string.server_groups_more, more)
-        val showUpdate = p?.imported == true && p.type == Profile.Type.Url
+        // Desync only: "update" regenerates the profile from its settings.
+        val showUpdate = p?.imported == true && (p.type == Profile.Type.Url || desyncOnly)
         binding.mainActiveProfileUpdate.visibility = if (showUpdate) View.VISIBLE else View.GONE
         if (p != null) bindSubscriptionUpdateButton(binding.mainActiveProfileUpdate, tabProfileAdapter.states, p.uuid)
         val showSupport = !resolveSupportUrl().isNullOrBlank()
         binding.mainActiveProfileSupport.visibility = if (showSupport) View.VISIBLE else View.GONE
         binding.mainActiveProfileActions.visibility = if (showUpdate || showSupport) View.VISIBLE else View.GONE
+        if (p != null && desyncOnly) {
+            renderDesyncStrategyRow(p)
+            return
+        }
+        binding.mainActiveNodeTitle.setText(R.string.main_node_title)
         // Redesign 1.0: Node row shows the active node as a circular flag icon (like the picker) +
         // the clean name, and opens the proxy picker for the active profile (loads groups first).
         val nodeName = p?.let { profileAdapter.activeNodeDisplayName(it) }
@@ -571,8 +625,17 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         binding.mainActiveNodeRow.setOnClickListener { p?.let { openNodePicker(it) } }
     }
 
+    /** Desync only: the node row shows the strategy and opens the profile's Desync settings. */
+    private fun renderDesyncStrategyRow(profile: Profile) {
+        binding.mainActiveNodeTitle.setText(R.string.desync_strategy)
+        bindMainDesyncIcon(context, binding)
+        binding.mainActiveNodeValue.text = desyncStatusLine ?: context.getString(R.string.desync_settings_summary)
+        binding.mainActiveNodeRow.setOnClickListener { onOpenDesyncSettings?.invoke(profile) }
+    }
+
     private fun renderHomeSubscriptionLayout() {
-        val expanded = uiStore.homeSubscriptionLayout == HomeSubscriptionLayout.ExpandedList
+        // A Desync-only profile has no servers to list: its card keeps the strategy row.
+        val expanded = uiStore.homeSubscriptionLayout == HomeSubscriptionLayout.ExpandedList && !activeProfileDesyncOnly
         binding.mainActiveNodeRow.visibility = if (expanded) View.GONE else View.VISIBLE
         binding.mainExpandedProxySection.visibility = if (expanded) View.VISIBLE else View.GONE
 
@@ -872,11 +935,21 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
      * Global mode without opting into the full visual brand. Every other X-Brand-* field still
      * requires branding to be explicitly enabled.
      */
-    private fun reconcileGlobalModeForBrand() {
-        val hideGlobal = brandHolder.manifest.hideGlobalMode == true
+    internal fun reconcileGlobalModeForBrand() {
+        // A Desync-only profile has no nodes for Global to send traffic to: same treatment as the
+        // operator policy (the service also keeps such a profile's session on rule).
+        val hideGlobal = brandHolder.manifest.hideGlobalMode == true || activeProfileDesyncOnly
         // Hide only the Global segment (not the whole Mode row) so "Mode: Rule" still reads clearly
-        // and the card outline stays intact. The toggle group re-rounds the lone Rule button.
-        binding.mainModeGlobal.visibility = if (hideGlobal) View.GONE else View.VISIBLE
+        // and the card outline stays intact.
+        val globalVisibility = if (hideGlobal) View.GONE else View.VISIBLE
+        if (binding.mainModeGlobal.visibility != globalVisibility) {
+            binding.mainModeGlobal.visibility = globalVisibility
+            // MaterialButtonGroup recomputes child corners only when its shapes are marked dirty
+            // (child added/removed, shape setters), not on a child's visibility change: re-set the
+            // inner corner so the lone Rule button gets its outer corners back (and Global's return
+            // squares them again).
+            binding.mainModeSegment.innerCornerSize = binding.mainModeSegment.innerCornerSize
+        }
         if (hideGlobal && currentModeSegment == TunnelState.Mode.Global) {
             // Operator forbids Global — flip back to Rule, mirroring a user tap on the Rule segment.
             requests.trySend(Request.PatchModeRule)

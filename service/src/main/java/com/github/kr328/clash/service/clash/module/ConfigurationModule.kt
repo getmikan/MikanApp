@@ -11,6 +11,7 @@ import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.GeoUrlSanitizer
 import com.github.kr328.clash.service.util.ConfigScriptPolicy
+import com.github.kr328.clash.service.util.DesyncOverlayPolicy
 import com.github.kr328.clash.service.util.ProfileOverlay
 import com.github.kr328.clash.service.util.UserLayerStore
 import com.github.kr328.clash.core.model.TunnelState
@@ -154,7 +155,14 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
                         localProxy = localProxySettings(),
                     )
                     if (subscriptionChain != null) sessionOverride.mode = TunnelState.Mode.Global
-                    if (hardened || subscriptionChain != null) {
+                    // Desync only: the profile has no nodes, so Global would push every app through
+                    // the first desync proxy. Its config says `mode: rule`; keep the session on it.
+                    val desyncPinned = subscriptionChain == null && active.desyncSettings != null &&
+                        sessionOverride.mode == TunnelState.Mode.Global
+                    if (desyncPinned) {
+                        sessionOverride.mode = TunnelState.Mode.Rule
+                    }
+                    if (hardened || desyncPinned || subscriptionChain != null) {
                         Clash.patchOverride(Clash.OverrideSlot.Session, sessionOverride)
                     }
                 }
@@ -196,6 +204,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
                     ProfileOverlay.refreshFromStore(
                         profileDir, active.uuid, service.importedDir, store,
                         scriptRunner = ConfigScriptPolicy.runnerFor(service, active.uuid, active.name),
+                        desyncRunner = DesyncOverlayPolicy.runnerFor(service, active.uuid),
                     )
                     if (backup != null) {
                         val newErr = Clash.validateProfileBytes(configFile.readText())

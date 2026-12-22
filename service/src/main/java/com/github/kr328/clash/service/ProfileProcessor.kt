@@ -25,6 +25,8 @@ import com.github.kr328.clash.service.util.MergeEngineVerdict
 import com.github.kr328.clash.service.util.ConfigComposer
 import com.github.kr328.clash.service.util.ConfigScriptException
 import com.github.kr328.clash.service.util.ConfigScriptPolicy
+import com.github.kr328.clash.service.util.DesyncOverlayPolicy
+import com.github.kr328.clash.service.util.DesyncProfileConfig
 import com.github.kr328.clash.service.util.GeoDataSources
 import com.github.kr328.clash.service.util.ProfileComposer
 import com.github.kr328.clash.service.util.RawConfigEdit
@@ -80,7 +82,14 @@ object ProfileProcessor {
 
                 // A hand-edited config.yaml (Browse files → external editor) on a File profile:
                 // decided on raw bytes, before the sanitizers below rewrite the processing copy.
-                val rawEdited = snapshot.type == Profile.Type.File && RawConfigEdit.isEdited(
+                val desyncOnly = snapshot.desyncSettings != null
+                // Desync only: config.yaml is generated from the stored settings (never fetched, never
+                // hand-edited), before the engine check below validates it like any File profile.
+                if (desyncOnly) {
+                    DesyncProfileConfig.writeTo(context.processingDir, snapshot.desyncSettings)
+                }
+
+                val rawEdited = !desyncOnly && snapshot.type == Profile.Type.File && RawConfigEdit.isEdited(
                     imported = File(context.importedDir, "${snapshot.uuid}/config.yaml"),
                     candidate = File(context.processingDir, "config.yaml"),
                 )
@@ -197,6 +206,7 @@ object ProfileProcessor {
                                 old?.createdAt ?: System.currentTimeMillis(),
                                 old?.profileOrder ?: snapshot.profileOrder,
                                 ageSecretKey = snapshot.ageSecretKey,
+                                desyncSettings = snapshot.desyncSettings,
                             )
                             if (old != null) {
                                 ImportedDao().update(new)
@@ -229,6 +239,7 @@ object ProfileProcessor {
                                 old?.createdAt ?: System.currentTimeMillis(),
                                 old?.profileOrder ?: snapshot.profileOrder,
                                 ageSecretKey = snapshot.ageSecretKey,
+                                desyncSettings = snapshot.desyncSettings,
                             )
                             if (old != null) {
                                 ImportedDao().update(new)
@@ -303,97 +314,110 @@ object ProfileProcessor {
                 var effectiveUserAgentOverride = userAgentOverride
                 // age: same as apply() — key first, the Go fetch decrypts on disk.
                 Clash.setAgeSecretKey(snapshot.ageSecretKey?.takeIf { it.isNotBlank() })
-
-                // One fetch of [url] into [dir], with the default-User-Agent retry.
-                suspend fun fetchFrom(dir: File, url: String) {
-                    try {
-                        Clash.fetchAndValid(
-                            dir,
-                            url,
-                            true,
-                            ServiceStore(context).subscriptionUpdateViaProxy(snapshot.uuid),
-                            SubscriptionRequestHeaders.toNativeFetchJson(context, userAgentOverride),
-                        ) {
-                            try {
-                                cb?.updateStatus(it)
-                            } catch (e: Exception) {
-                                cb = null
-
-                                Log.w("Report fetch status callback failed", e)
-                            }
-                        }.await()
-                    } catch (e: Exception) {
-                        if (userAgentOverride.isNullOrBlank() || strictUserAgent) {
-                            throw FetchErrorClassifier.clarify(dir, e)
+                if (snapshot.desyncSettings != null) {
+                    // Desync only: "update" regenerates the base from the stored settings; the
+                    // overlay below composes the user layer onto it like onto a fetched body.
+                    DesyncProfileConfig.writeTo(context.processingDir, snapshot.desyncSettings)
+                    Clash.fetchAndValid(context.processingDir, "", false, false, "{}") {
+                        try {
+                            cb?.updateStatus(it)
+                        } catch (e: Exception) {
+                            cb = null
+                            Log.w("Report fetch status callback failed", e)
                         }
-
-                        Log.w("Subscription update failed with custom User-Agent, retrying default core User-Agent", e)
-                        Clash.fetchAndValid(
-                            dir,
-                            url,
-                            true,
-                            ServiceStore(context).subscriptionUpdateViaProxy(snapshot.uuid),
-                            SubscriptionRequestHeaders.toNativeFetchJson(context, null),
-                        ) {
-                            try {
-                                cb?.updateStatus(it)
-                            } catch (e2: Exception) {
-                                cb = null
-                                Log.w("Report fetch status callback failed", e2)
-                            }
-                        }.await()
-                        effectiveUserAgentOverride = null
-                    }
-                }
-
-                // Operator-driven address change (SubscriptionUrlMigration): a spare address when
-                // the main one stops answering, and a checked move to a new one. Messages are not
-                // logged: they may hold the subscription's link.
-                try {
-                    fetchFrom(context.processingDir, snapshot.source)
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    val fallback = serviceStore.subscriptionFallbackUrlFor(snapshot.uuid)
-                        ?.takeIf { !SubscriptionUrlMigration.sameUrl(it, snapshot.source) }
-                    if (fallback == null || !SubscriptionUrlMigration.fallbackWorthy(e)) throw e
-                    Log.w("Subscription ${snapshot.uuid} unreachable, trying the operator's fallback address on ${SubscriptionUrlMigration.hostOf(fallback)}")
-                    try {
-                        fetchFrom(context.processingDir, fallback)
-                    } catch (e2: Exception) {
-                        if (e2 is CancellationException) throw e2
-                        Log.w("Fallback address failed too: ${e2.javaClass.simpleName}")
-                        throw e
-                    }
-                    movedTo = fallback
-                }
-
-                // Like the other operator policies, only an https subscription may move itself:
-                // over plain http anyone on the path could redirect it for good.
-                val fetchedFrom = movedTo ?: snapshot.source
-                val moveTo = if (snapshot.type == Profile.Type.Url && fetchedFrom.startsWith("https://", true)) {
-                    SubscriptionUrlMigration.parse(
-                        FetchHeadersFile.readFrom(context.processingDir)?.get(SubscriptionUrlMigration.HEADER_MOVE)
-                    )?.takeIf { !SubscriptionUrlMigration.sameUrl(it, fetchedFrom) }
+                    }.await()
                 } else {
-                    null
-                }
-                if (moveTo != null) {
-                    // Check the new address with a real fetch before switching; on failure keep
-                    // this update's result and try again on the next one.
-                    val probe = File(context.processingDir.parentFile, "${context.processingDir.name}-move")
-                    probe.deleteRecursively()
-                    context.processingDir.copyRecursively(probe, overwrite = true)
+                    // One fetch of [url] into [dir], with the default-User-Agent retry.
+                    suspend fun fetchFrom(dir: File, url: String) {
+                        try {
+                            Clash.fetchAndValid(
+                                dir,
+                                url,
+                                true,
+                                ServiceStore(context).subscriptionUpdateViaProxy(snapshot.uuid),
+                                SubscriptionRequestHeaders.toNativeFetchJson(context, userAgentOverride),
+                            ) {
+                                try {
+                                    cb?.updateStatus(it)
+                                } catch (e: Exception) {
+                                    cb = null
+
+                                    Log.w("Report fetch status callback failed", e)
+                                }
+                            }.await()
+                        } catch (e: Exception) {
+                            if (userAgentOverride.isNullOrBlank() || strictUserAgent) {
+                                throw FetchErrorClassifier.clarify(dir, e)
+                            }
+
+                            Log.w("Subscription update failed with custom User-Agent, retrying default core User-Agent", e)
+                            Clash.fetchAndValid(
+                                dir,
+                                url,
+                                true,
+                                ServiceStore(context).subscriptionUpdateViaProxy(snapshot.uuid),
+                                SubscriptionRequestHeaders.toNativeFetchJson(context, null),
+                            ) {
+                                try {
+                                    cb?.updateStatus(it)
+                                } catch (e2: Exception) {
+                                    cb = null
+                                    Log.w("Report fetch status callback failed", e2)
+                                }
+                            }.await()
+                            effectiveUserAgentOverride = null
+                        }
+                    }
+
+                    // Operator-driven address change (SubscriptionUrlMigration): a spare address when
+                    // the main one stops answering, and a checked move to a new one. Messages are not
+                    // logged: they may hold the subscription's link.
                     try {
-                        fetchFrom(probe, moveTo)
-                        context.processingDir.deleteRecursively()
-                        probe.copyRecursively(context.processingDir, overwrite = true)
-                        movedTo = moveTo
-                        Log.i("Subscription ${snapshot.uuid} moved by the operator to ${SubscriptionUrlMigration.hostOf(moveTo)}")
+                        fetchFrom(context.processingDir, snapshot.source)
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
-                        Log.w("Operator's new subscription address does not work yet, keeping the current one: ${e.javaClass.simpleName}")
-                    } finally {
+                        val fallback = serviceStore.subscriptionFallbackUrlFor(snapshot.uuid)
+                            ?.takeIf { !SubscriptionUrlMigration.sameUrl(it, snapshot.source) }
+                        if (fallback == null || !SubscriptionUrlMigration.fallbackWorthy(e)) throw e
+                        Log.w("Subscription ${snapshot.uuid} unreachable, trying the operator's fallback address on ${SubscriptionUrlMigration.hostOf(fallback)}")
+                        try {
+                            fetchFrom(context.processingDir, fallback)
+                        } catch (e2: Exception) {
+                            if (e2 is CancellationException) throw e2
+                            Log.w("Fallback address failed too: ${e2.javaClass.simpleName}")
+                            throw e
+                        }
+                        movedTo = fallback
+                    }
+
+                    // Like the other operator policies, only an https subscription may move itself:
+                    // over plain http anyone on the path could redirect it for good.
+                    val fetchedFrom = movedTo ?: snapshot.source
+                    val moveTo = if (snapshot.type == Profile.Type.Url && fetchedFrom.startsWith("https://", true)) {
+                        SubscriptionUrlMigration.parse(
+                            FetchHeadersFile.readFrom(context.processingDir)?.get(SubscriptionUrlMigration.HEADER_MOVE)
+                        )?.takeIf { !SubscriptionUrlMigration.sameUrl(it, fetchedFrom) }
+                    } else {
+                        null
+                    }
+                    if (moveTo != null) {
+                        // Check the new address with a real fetch before switching; on failure keep
+                        // this update's result and try again on the next one.
+                        val probe = File(context.processingDir.parentFile, "${context.processingDir.name}-move")
                         probe.deleteRecursively()
+                        context.processingDir.copyRecursively(probe, overwrite = true)
+                        try {
+                            fetchFrom(probe, moveTo)
+                            context.processingDir.deleteRecursively()
+                            probe.copyRecursively(context.processingDir, overwrite = true)
+                            movedTo = moveTo
+                            Log.i("Subscription ${snapshot.uuid} moved by the operator to ${SubscriptionUrlMigration.hostOf(moveTo)}")
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                            Log.w("Operator's new subscription address does not work yet, keeping the current one: ${e.javaClass.simpleName}")
+                        } finally {
+                            probe.deleteRecursively()
+                        }
                     }
                 }
 
@@ -429,6 +453,7 @@ object ProfileProcessor {
                             realityCompat = serviceStore.realityComposeRewrite,
                             scriptRunner = ConfigScriptPolicy.runnerFor(context, snapshot.uuid, snapshot.name),
                             appRouting = appRouting,
+                            desyncRunner = DesyncOverlayPolicy.runnerFor(context, snapshot.uuid),
                         )
                     } catch (e: ConfigScriptException) {
                         Log.w("User script failed (${e.error.code}) for ${snapshot.uuid}; updating without it: ${e.message}")
@@ -438,6 +463,7 @@ object ProfileProcessor {
                             serviceStore.proxyHardeningMode,
                             realityCompat = serviceStore.realityComposeRewrite,
                             appRouting = appRouting,
+                            desyncRunner = DesyncOverlayPolicy.runnerFor(context, snapshot.uuid),
                         )
                     }
                     // Runtime engine gate (§config-engine-gate): NEVER apply a config the engine

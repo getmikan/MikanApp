@@ -28,6 +28,8 @@ dependencies {
     testImplementation("org.json:json:20240303")
     // A local HTTP server for the mikan panel client's tests (service/mikan): no network.
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // JVM SQLite for the Room migration test (DatabaseMigrationTest); the version room-compiler already pulls in.
+    testImplementation("org.xerial:sqlite-jdbc:3.36.0")
 }
 
 android {

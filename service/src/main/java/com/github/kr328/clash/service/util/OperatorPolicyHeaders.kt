@@ -9,8 +9,9 @@ import java.util.UUID
  * Operator policy headers that travel per subscription: `X-Network-Stack` (TUN stack lock),
  * `share-links` (share-link lock), `X-Bypass-Preset` (bypass preset recommendation),
  * `X-Update-On-Connect` (refetch on every connect, see [ProfileReceiver.updateOnConnect]),
- * `X-Auto-Connect` (auto-connect default, see [AutoConnectPolicy]) and
- * `X-Subscription-Fallback-Url` (spare address, see [SubscriptionUrlMigration]).
+ * `X-Auto-Connect` (auto-connect default, see [AutoConnectPolicy]),
+ * `X-Subscription-Fallback-Url` (spare address, see [SubscriptionUrlMigration]) and
+ * `X-Desync` (desync on top of the subscription, see [DesyncOverlayPolicy]).
  *
  * They used to be stored only by the UI's metadata sync, which is throttled to once per ~6 hours
  * and only ever *set* a value: a changed header took hours to land, and a header the operator
@@ -27,6 +28,7 @@ object OperatorPolicyHeaders {
         val updateOnConnect: Boolean,
         val autoConnect: String?,
         val fallbackUrl: String?,
+        val desync: String?,
     )
 
     fun policyOf(headers: FetchHeadersFile): Policy {
@@ -38,6 +40,7 @@ object OperatorPolicyHeaders {
             updateOnConnect = meta.updateOnConnect == true,
             autoConnect = meta.autoConnect,
             fallbackUrl = SubscriptionUrlMigration.parse(headers.get(SubscriptionUrlMigration.HEADER_FALLBACK)),
+            desync = meta.desyncPolicy,
         )
     }
 
@@ -50,5 +53,6 @@ object OperatorPolicyHeaders {
         store.setSubscriptionUpdateOnConnectFor(uuid, policy.updateOnConnect)
         store.setSubscriptionAutoConnectFor(uuid, policy.autoConnect)
         store.setSubscriptionFallbackUrlFor(uuid, policy.fallbackUrl)
+        store.setSubscriptionDesyncPolicyFor(uuid, policy.desync)
     }
 }
