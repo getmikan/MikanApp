@@ -16,9 +16,6 @@ import java.io.File
 import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 /**
  * Read side of an imported profile's `config.yaml`: the parsed-snapshot and engine-resolved
@@ -130,12 +127,9 @@ internal class ProfileSnapshotReader(private val context: Context) {
                 // silently collapsed a group to its declared proxies:; use:-backed groups resolved to
                 // nothing), so it stays only as a fallback for YAML the engine refuses to parse.
                 //
-                // includeHidden = true in both paths: when the live engine path serves the UI, the
-                // picker pills walk every group (visible + hidden) via
-                // Clash.queryAllProxyGroupNamesIncludingHidden, so the offline preview must match that
-                // universe — otherwise hidden auto subgroups have no rows during the warmup race and
-                // the expanded carriage flashes empty until proxyDetails arrives.
-                engineProxyGroupsPreview(uuid, file, snapshot)
+                // includeHidden = true in both paths: the picker does not list hidden groups, but
+                // needs their rows to resolve what a group that references them is routed through.
+                engineProxyGroupsPreview(uuid, file)
                     ?: ProxyGroupsYamlPreview.parseProxyGroupsPreview(
                         snapshot,
                         file.parentFile,
@@ -151,11 +145,6 @@ internal class ProfileSnapshotReader(private val context: Context) {
      * Engine-resolved membership for the offline preview, or null when mihomo cannot parse the
      * config (caller falls back to the Kotlin preview).
      *
-     * `staticProxies` still comes from the snapshot: it must stay the *declared* `proxies:` list,
-     * never the expanded one, because the picker's 1-hop heuristic uses it to tell a pure dispatch
-     * shell from a group whose members are flat only because of `include-all`.
-     */
-    /**
      * Cache wrapper over [engineProxyGroupsPreviewUncached]: reuses the resolved preview while
      * config.yaml's lastModified is unchanged, so the dashboard ticker's ~2s cadence no longer
      * re-runs mihomo's full parse on every tick (the 0.10.1 battery regression). Both a resolved
@@ -165,7 +154,6 @@ internal class ProfileSnapshotReader(private val context: Context) {
     private fun engineProxyGroupsPreview(
         uuid: UUID,
         file: File,
-        snapshot: ProfileSnapshot,
     ): Map<String, ProxyGroupPreviewRow>? {
         val lastMod = file.lastModified()
         synchronized(enginePreviewCacheLock) {
@@ -177,7 +165,7 @@ internal class ProfileSnapshotReader(private val context: Context) {
                 return cached.preview
             }
         }
-        val computed = engineProxyGroupsPreviewUncached(file, snapshot)
+        val computed = engineProxyGroupsPreviewUncached(file)
         synchronized(enginePreviewCacheLock) {
             enginePreviewCache[uuid] = CachedEnginePreview(lastMod, computed)
             while (enginePreviewCache.size > SNAPSHOT_CACHE_MAX) {
@@ -189,26 +177,15 @@ internal class ProfileSnapshotReader(private val context: Context) {
 
     private fun engineProxyGroupsPreviewUncached(
         file: File,
-        snapshot: ProfileSnapshot,
     ): Map<String, ProxyGroupPreviewRow>? {
         val resolved = runCatching { Clash.resolveProxyGroups(file.readText()) }.getOrNull()
             ?: return null
-
-        val declaredByName = HashMap<String, List<String>>(snapshot.proxyGroups.size)
-        for (group in snapshot.proxyGroups) {
-            val name = (group["name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-            if (name.isEmpty()) continue
-            declaredByName[name] = (group["proxies"] as? JsonArray)
-                .orEmpty()
-                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
-        }
 
         return resolved.associate { group ->
             group.name to ProxyGroupPreviewRow(
                 type = engineGroupType(group.type),
                 members = group.all,
                 hidden = group.hidden,
-                staticProxies = declaredByName[group.name].orEmpty(),
             )
         }
     }

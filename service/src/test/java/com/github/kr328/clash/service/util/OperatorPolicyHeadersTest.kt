@@ -32,6 +32,37 @@ class OperatorPolicyHeadersTest {
         assertNull(p.networkStack)
         assertFalse(p.shareLinksLocked)
         assertNull(p.bypassPreset)
+        assertFalse(p.updateOnConnect)
+        assertNull(p.fallbackUrl)
+        assertNull(p.autoConnect)
+    }
+
+    @Test
+    fun reads_auto_connect() {
+        fun of(v: String) = OperatorPolicyHeaders.policyOf(snapshot("""{"x-auto-connect":"$v"}""")).autoConnect
+        assertEquals("boot,open", of("open, boot"))
+        assertEquals("boot,open", of("always"))
+        assertEquals("boot", of("Boot"))
+        assertEquals("open", of("open"))
+        assertEquals("none", of("none"))
+        assertNull(of("sometimes"))
+        assertNull(OperatorPolicyHeaders.policyOf(snapshot("""{}""")).autoConnect)
+    }
+
+    @Test
+    fun reads_the_fallback_url() {
+        fun of(v: String) = OperatorPolicyHeaders.policyOf(snapshot("""{"x-subscription-fallback-url":"$v"}""")).fallbackUrl
+        assertEquals("https://spare.example.net/sub/1", of("https://spare.example.net/sub/1"))
+        assertNull(of("http://spare.example.net/sub/1"))
+        assertNull(OperatorPolicyHeaders.policyOf(snapshot("""{}""")).fallbackUrl)
+    }
+
+    @Test
+    fun reads_update_on_connect() {
+        assertTrue(OperatorPolicyHeaders.policyOf(snapshot("""{"x-update-on-connect":"Always"}""")).updateOnConnect)
+        assertTrue(OperatorPolicyHeaders.policyOf(snapshot("""{"x-update-on-connect":"true"}""")).updateOnConnect)
+        assertFalse(OperatorPolicyHeaders.policyOf(snapshot("""{"x-update-on-connect":"overdue"}""")).updateOnConnect)
+        assertFalse(OperatorPolicyHeaders.policyOf(snapshot("""{}""")).updateOnConnect)
     }
 
     @Test

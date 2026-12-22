@@ -6,6 +6,7 @@ import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.service.ProfileProcessor
 import com.github.kr328.clash.service.ProfileReceiver
 import com.github.kr328.clash.service.ProfileWorker
+import com.github.kr328.clash.service.SubscriptionHeaderSync
 import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.SubscriptionFetchException
@@ -53,7 +54,11 @@ internal object MikanRefresh {
     }
 
     private suspend fun update(context: Context, uuid: UUID, reason: String): Boolean = try {
+        val before = ImportedDao().queryByUUID(uuid)
         ProfileProcessor.update(context, uuid, null)
+        // Quota, expiry, brand and the name from the new response headers, as after any update.
+        before?.takeIf { it.source.startsWith("https://", true) }
+            ?.let { SubscriptionHeaderSync(context).updateFlow(it) }
         ImportedDao().queryByUUID(uuid)?.let { ProfileReceiver.scheduleNext(context, it) }
         ProfileWorker.clearFailureNotification(context, uuid)
         context.sendProfileUpdateCompleted(uuid)

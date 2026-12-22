@@ -107,10 +107,19 @@ class ProfileWorker : BaseService() {
                 ProfileProcessor.update(this, imported.uuid, null)
             }
 
+            // Quota, expiry, brand and the name from the new response headers: until now only a
+            // manual update refreshed them, so a device left on the timer kept stale ones.
+            if (imported.source.startsWith("https://", true)) {
+                SubscriptionHeaderSync(this).updateFlow(imported)
+            }
+
             completed(imported.uuid, imported.name)
 
             ProfileReceiver.scheduleNext(this, imported)
         } catch (e: Exception) {
+            // Without a retry one failure ended the timer until the process restarted.
+            ProfileReceiver.scheduleRetry(this, imported)
+
             failed(imported.uuid, imported.name, e)
         }
     }
@@ -178,10 +187,15 @@ class ProfileWorker : BaseService() {
     }
 
     private fun resultBuilder(id: Int, uuid: UUID): NotificationCompat.Builder {
-        val intent = PendingIntent.getActivity(
+        // The editor opens on top of MainActivity, in its task: alone it got a task of
+        // its own (MainActivity has an empty taskAffinity), a second window in Recents.
+        val intent = PendingIntent.getActivities(
             this,
             id,
-            Intent().setComponent(Components.PROPERTIES_ACTIVITY).setUUID(uuid),
+            arrayOf(
+                Intent().setComponent(Components.MAIN_ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent().setComponent(Components.PROPERTIES_ACTIVITY).setUUID(uuid),
+            ),
             pendingIntentFlags(PendingIntent.FLAG_UPDATE_CURRENT)
         )
         val chrome = BrandNotificationChrome.forProfile(this, uuid)

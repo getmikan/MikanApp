@@ -62,6 +62,9 @@ func writeConfigFromShareLinks(configPath string, raw string) error {
 	}
 	lines := make([]string, 0)
 	expected := 0
+	// The fm parameter of each converted proxy, in the converter's order: one
+	// proxy for a vless link, one per port for a mieru link (none for those).
+	finalMasks := make([]string, 0)
 	for i, line := range strings.Split(raw, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -91,12 +94,16 @@ func writeConfigFromShareLinks(configPath string, raw string) error {
 				u.Fragment = u.Host
 			}
 			expected++
+			finalMasks = append(finalMasks, query.Get("fm"))
 		} else {
 			ports := query["port"]
 			if len(ports) == 0 || len(ports) != len(query["protocol"]) {
 				return fmt.Errorf("invalid mieru ports on line %d", i+1)
 			}
 			expected += len(ports)
+			for range ports {
+				finalMasks = append(finalMasks, "")
+			}
 		}
 		lines = append(lines, u.String())
 	}
@@ -106,6 +113,16 @@ func writeConfigFromShareLinks(configPath string, raw string) error {
 	}
 	if len(proxies) != expected {
 		return fmt.Errorf("not all share links could be converted")
+	}
+	for i, p := range proxies {
+		// Citrus cuts the ClientHello only with tls and refuses fragment-opts
+		// without it, so a plain link keeps no mask.
+		if tls, _ := p["tls"].(bool); !tls || p["type"] != "vless" {
+			continue
+		}
+		if opts := fragmentOptsFromFinalMask(finalMasks[i]); opts != nil {
+			p["fragment-opts"] = opts
+		}
 	}
 	renameDefaultMieruProfile(proxies)
 	names := make([]string, 0, len(proxies))

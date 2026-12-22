@@ -44,6 +44,15 @@ var allowlist = map[string]struct{}{
 	// picker, and the main group a pick in one of them points there. Sent to the app that asks for
 	// them with X-Mikan-Features: sections.
 	"x-mikan-sections": {},
+	// X-Update-On-Connect: always: refetch the subscription on every connect
+	// (ProfileReceiver.updateOnConnect).
+	"x-update-on-connect": {},
+	// X-Auto-Connect: the operator's default for connecting on boot / on app open
+	// (AutoConnectPolicy).
+	"x-auto-connect": {},
+	// X-Subscription-Url / X-Subscription-Fallback-Url: the operator moves the subscription
+	// to another address (SubscriptionUrlMigration).
+	"x-subscription-url": {}, "x-subscription-fallback-url": {},
 	// When the profile was made, by the panel's clock (WithDate): a mikan panel's POST app/reach
 	// takes it as the time of the profile the app checked (MikanPanel.kt).
 	"date": {},

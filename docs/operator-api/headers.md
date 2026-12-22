@@ -376,6 +376,23 @@ X-Brand-Proxy-Group-Layout: dropdown
 | Type | integer (hours) |
 | Status | **v1** (already parsed) |
 | Applied to | Auto-update interval, coerced to ≥15 min |
+| Notes | The timer also fires in Doze (allowed while idle, not a wakeup alarm). A failed automatic update is retried after 30 minutes (or the interval, if shorter). When the timer still missed an update (the interval has passed since the last fetch), the next connect refetches the subscription in the background. All of this stops when the user turns automatic updates off. |
+
+### `X-Update-On-Connect`
+
+| | |
+|---|---|
+| Type | `always` (also `true` / `1` / `yes` / `on`) |
+| Status | **v1** |
+| Needs `X-Branding-Enabled`? | **No**: operator policy, applies unbranded. |
+| Applied to | Refetch the subscription on **every** connect, in the background after the tunnel is up; the connect is not delayed. Not when the subscription was fetched less than a minute ago, and not when the user turned automatic updates off. |
+| Default | Header absent: a connect refetches only when the timer missed an update. |
+| Notes | Every connect is a request to your panel; prefer a short `profile-update-interval` when that is enough. Re-read on every update; a withdrawn header returns to the default. Stored per profile, cleared on profile delete. |
+
+**Example:**
+```
+X-Update-On-Connect: always
+```
 
 ### `share-links` (existing)
 
@@ -420,6 +437,40 @@ X-Network-Stack: system
 **Example (suggest the Russian bypass list to this subscription's users):**
 ```
 X-Bypass-Preset: ru
+```
+
+### `X-Subscription-Url` / `X-Subscription-Fallback-Url`
+
+| | |
+|---|---|
+| Type | absolute `https://` URL |
+| Status | **v1** |
+| Needs `X-Branding-Enabled`? | **No**: operator policy, applies unbranded. |
+| Applied to | The profile's subscription URL: move users to a new domain without sending each of them a new link. |
+| `X-Subscription-Url` | The subscription lives here now. On the update that receives it, the client fetches the new URL once; only if that fetch succeeds does it rewrite the profile's URL (the user sees a short notice). If it fails, the update keeps the current result and tries again next time. Keep serving the header from the old address until users have moved. |
+| `X-Subscription-Fallback-Url` | A spare address, remembered from the last successful fetch. When the main address stops answering (network error, HTTP error, HTML/empty response), the client fetches the spare one; if that works, it becomes the profile's URL. Not used for account answers (expired, device limit) or a missing age key. Re-read on every update; a withdrawn header forgets it. |
+| Notes | `https` only: the new address must be https, and the headers count only on a subscription fetched over https. Other schemes are ignored. A URL equal to the current one is ignored. The profile keeps its name, settings and user edits; only the address changes. Stored per profile, cleared on profile delete. Both headers together work: move now, with a spare for later. The new address gets the same request headers as the old one (device headers included), so point it only at your own panel. |
+
+**Example (moving to a new domain, keeping a spare one):**
+```
+X-Subscription-Url: https://sub.new-domain.com/api/sub/abc123
+X-Subscription-Fallback-Url: https://sub.spare-domain.net/api/sub/abc123
+```
+
+### `X-Auto-Connect`
+
+| | |
+|---|---|
+| Type | comma list of `boot`, `open`; or `always` (both) / `none` |
+| Status | **v1** |
+| Needs `X-Branding-Enabled`? | **No**: operator policy, applies unbranded. |
+| Applied to | The default of Settings → App → "Connect when the device starts" (`boot`) and "Connect when the app opens" (`open`). |
+| Default | Header absent: both off. |
+| Notes | **A default only.** Once the user flips a switch, their choice wins and the header no longer affects it. The value of the *active* subscription counts. `boot` needs the VPN permission granted once (the first connect from the app); without it the client skips the boot start. `open` uses the same path as the Connect button (including the refresh of a stale subscription). Re-read on every update; stored per profile, cleared on profile delete. Useful for TV installs. |
+
+**Example (a TV box that should always be connected):**
+```
+X-Auto-Connect: boot, open
 ```
 
 ### `x-hwid-active` / `x-hwid-not-supported` / `x-hwid-max-devices-reached` / `x-hwid-limit` (existing)

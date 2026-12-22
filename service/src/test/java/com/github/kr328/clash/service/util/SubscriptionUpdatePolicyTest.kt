@@ -35,6 +35,43 @@ class SubscriptionUpdatePolicyTest {
     }
 
     @Test
+    fun aFailedUpdateRetriesAfterHalfAnHourOrTheShorterInterval() {
+        assertEquals(TimeUnit.MINUTES.toMillis(30), subscriptionRetryDelay(true, 12 * hour))
+        assertEquals(TimeUnit.MINUTES.toMillis(20), subscriptionRetryDelay(true, TimeUnit.MINUTES.toMillis(20)))
+    }
+
+    @Test
+    fun aFailedUpdateArmsNoRetryWithAutoUpdateOffOrNoInterval() {
+        assertNull(subscriptionRetryDelay(false, 12 * hour))
+        assertNull(subscriptionRetryDelay(true, 0))
+        assertNull(subscriptionRetryDelay(true, TimeUnit.MINUTES.toMillis(14)))
+    }
+
+    @Test
+    fun aConnectRefetchesWhenTheTimerMissedTheUpdate() {
+        assertTrue(shouldUpdateOnConnect(true, false, 12 * hour, now - 13 * hour, now))
+        assertFalse(shouldUpdateOnConnect(true, false, 12 * hour, now - hour, now))
+        assertFalse(shouldUpdateOnConnect(true, false, 0, now - 13 * hour, now), "no interval, no timer")
+        assertFalse(shouldUpdateOnConnect(true, false, 12 * hour, 0, now), "never fetched")
+    }
+
+    @Test
+    fun theOperatorCanAskForARefetchOnEveryConnect() {
+        assertTrue(shouldUpdateOnConnect(true, true, 12 * hour, now - hour, now))
+        assertTrue(shouldUpdateOnConnect(true, true, 0, now - hour, now))
+        assertTrue(shouldUpdateOnConnect(true, true, 12 * hour, 0, now))
+    }
+
+    @Test
+    fun aConnectRightAfterAFetchOrWithAutoUpdateOffDoesNotRefetch() {
+        val seconds = TimeUnit.SECONDS.toMillis(30)
+        assertFalse(shouldUpdateOnConnect(true, true, 12 * hour, now - seconds, now))
+        assertFalse(shouldUpdateOnConnect(true, false, TimeUnit.MINUTES.toMillis(15), now - seconds, now))
+        assertFalse(shouldUpdateOnConnect(false, true, 12 * hour, now - 13 * hour, now))
+        assertFalse(shouldUpdateOnConnect(false, false, 12 * hour, now - 13 * hour, now))
+    }
+
+    @Test
     fun errorPolicyFiltersByCode() {
         val all = SubscriptionErrorNotifications.All
         val important = SubscriptionErrorNotifications.Important

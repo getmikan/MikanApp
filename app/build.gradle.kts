@@ -69,6 +69,13 @@ android {
             // BouncyCastle to mint the Companion X.509 certificate.
             excludes += "org/bouncycastle/pqc/crypto/picnic/**"
         }
+        jniLibs {
+            // Compressed native libs, extracted at install. From minSdk 23 AGP stores them
+            // uncompressed (loaded straight from the APK): since 0.2.0 libclash.so took 77 MB
+            // of the arm64 APK instead of 25 MB, and the APK grew from 47 to 100 MB.
+            // Ported from ClashFest 1.4.1 (0f068a27).
+            useLegacyPackaging = true
+        }
     }
 }
 

@@ -1177,6 +1177,11 @@
     <string name="tun_stack_mode">Режим стека</string>
     <string name="tun_stack_auto">Авто</string>
     <string name="tun_stack_auto_fmt">Авто: %1$s</string>
+    <string name="tun_congestion_control">Управление перегрузкой TCP</string>
+    <string name="tun_congestion_cubic">CUBIC (по умолчанию)</string>
+    <string name="tun_congestion_reno">Reno</string>
+    <string name="tun_congestion_bbr">BBR</string>
+    <string name="tun_congestion_bbr3">BBRv3</string>
     <string name="tun_stack_operator_fmt">Задано оператором: %1$s</string>
     <string name="tun_stack_system">Системный стек</string>
     <string name="usage_unlimited_symbol">∞</string>
@@ -1689,4 +1694,9 @@
     <string name="mikan_report_off">Панель этого провайдера не принимает сообщения о проблемах.</string>
     <string name="mikan_report_too_large">Сообщение слишком большое. Сократите текст.</string>
     <string name="mikan_report_failed">Не удалось отправить сообщение. Проверьте подключение и повторите.</string>
+    <string name="toast_subscription_moved">%1$s: провайдер перенёс подписку на %2$s</string>
+    <string name="auto_connect_on_boot_title">Подключаться при включении устройства</string>
+    <string name="auto_connect_on_boot_summary">Включать VPN при каждой загрузке устройства, даже если до этого он был выключен. Удобно на телевизоре.</string>
+    <string name="auto_connect_on_open_title">Подключаться при открытии приложения</string>
+    <string name="auto_connect_on_open_summary">Включать VPN при запуске приложения, если он выключен.</string>
 </resources>
