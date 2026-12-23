@@ -1,10 +1,12 @@
 # Core patch series
 
 The core is [Citrus](https://github.com/getmikan/Citrus), Mikan's mihomo fork, checked out unmodified
-at `core/src/foss/golang/clash` (pinned to `dev` commit `90f5db08cee6565a9d9eab0d16fbb62667bbc10a` (2026-12-22):
+at `core/src/foss/golang/clash` (pinned to `dev` commit `2eff4c464857af2f82800bac8a430591f93e1d23` (2026-12-23):
 the mihomo Alpha `90a5d27b` sync, [Citrus#225](https://github.com/getmikan/Citrus/pull/225), the Naive inbound
-fix, [Citrus#226](https://github.com/getmikan/Citrus/pull/226), and the desync additions,
-[Citrus#227](https://github.com/getmikan/Citrus/pull/227)). Citrus tags its betas on `main`, which `dev` does not
+fix, [Citrus#226](https://github.com/getmikan/Citrus/pull/226), the desync additions,
+[Citrus#227](https://github.com/getmikan/Citrus/pull/227), and the browser fingerprints of today,
+[Citrus#228](https://github.com/getmikan/Citrus/pull/228): `firefox` is Firefox 156, `edge` Edge 157 and `ios`
+Safari on iOS 26, and REALITY sends the `chrome` hello for a fingerprint without X25519MLKEM768). Citrus tags its betas on `main`, which `dev` does not
 descend from, so a `dev` commit reaches no Citrus release tag and the About screen names it `Citrus dev · <commit>`;
 pin a tag's commit instead when the app should name a Citrus release. It keeps the module path
 `github.com/metacubex/mihomo`, so the bridge imports stay as they are. Citrus' own `replace`

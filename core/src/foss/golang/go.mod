@@ -149,7 +149,7 @@ replace google.golang.org/protobuf => github.com/metacubex/protobuf-go v0.0.0-20
 
 // Citrus' own replace directives: Go applies replace only in the main module, so every
 // module that builds the core has to repeat them (keep in sync with clash/go.mod).
-replace github.com/metacubex/utls => github.com/getmikan/utls v0.0.0-20261205232209-e83190d8a0e5
+replace github.com/metacubex/utls => github.com/getmikan/utls v0.0.0-20261223000943-55c95c57d3cc
 
 replace github.com/metacubex/http => github.com/getmikan/http v0.1.8-citrus.2
 

@@ -13,10 +13,12 @@ import java.io.File
  * at all: firefox resolves to 120, safari to 16, and so on. So for every inline proxy
  * that uses REALITY we turn the flag on and pin `client-fingerprint: chrome` unless
  * it is already an ML-KEM-capable fingerprint. Citrus, the core the app ships, sends
- * the share by default and injects it into the REALITY fingerprints that lack it; its
- * `chrome` is Chrome 155 (getmikan/utls) since v1.0.0-beta.3. A REALITY node with no fingerprint
- * at all cannot dial in stock mihomo ("REALITY is based on uTLS"), so filling it in
- * is a fix on its own.
+ * the share by default. Its `chrome` is Chrome 155 (getmikan/utls) since v1.0.0-beta.3,
+ * and since Citrus #228 `firefox` (Firefox 156), `safari` (Safari 26.3), `ios` (Safari
+ * on iOS 26) and `edge` (Edge 157) carry the share as the browsers do; for a REALITY
+ * fingerprint without it Citrus sends the chrome hello itself. A REALITY node with no
+ * fingerprint at all cannot dial in stock mihomo ("REALITY is based on uTLS"), so
+ * filling it in is a fix on its own.
  *
  * Inline `proxies:` only: nodes inside proxy-providers come from remote files
  * the engine fetches itself, and mihomo's provider `override:` has no knob for
@@ -27,10 +29,17 @@ object RealityCompat {
     private val realityTypes = setOf("vless", "vmess", "trojan")
 
     /**
-     * `client-fingerprint` values left as they are: `chrome` carries X25519MLKEM768 in
-     * metacubex/utls 1.8.8 (Chrome 133) and in Citrus' getmikan/utls (Chrome 155).
+     * `client-fingerprint` values left as they are: the ones whose hello carries
+     * X25519MLKEM768 in Citrus (component/tls/reality_test.go keeps them for REALITY):
+     * the browsers of today and their pinned versions. `chrome` carries it in
+     * metacubex/utls 1.8.8 (Chrome 133) too.
      */
-    private val mlkemFingerprints = setOf("chrome")
+    private val mlkemFingerprints = setOf(
+        "chrome", "chrome155", "chrome133",
+        "firefox", "firefox156", "firefox160", "firefox148",
+        "safari", "ios",
+        "edge", "edge157",
+    )
 
     private const val PREFERRED_FINGERPRINT = "chrome"
 
