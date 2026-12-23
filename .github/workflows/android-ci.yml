@@ -88,8 +88,33 @@ jobs:
         run: |
           ./gradlew :common:testAlphaDebugUnitTest --tests com.github.kr328.clash.common.util.SubscriptionNameGuesserTest --tests com.github.kr328.clash.common.util.MikanGroupsTest --tests com.github.kr328.clash.common.util.MikanSectionsTest --tests com.github.kr328.clash.common.util.MikanRequestHeadersTest :core:testAlphaDebugUnitTest --tests com.github.kr328.clash.core.model.ChainTypeTest --tests com.github.kr328.clash.core.model.ProxyTypeFallbackTest --tests com.github.kr328.clash.core.model.DesyncModelTest :service:testAlphaDebugUnitTest --tests com.github.kr328.clash.service.util.SubscriptionMaintenanceTest --tests com.github.kr328.clash.service.util.SubscriptionUpdatePolicyTest --tests com.github.kr328.clash.service.util.SubscriptionUrlMigrationTest --tests com.github.kr328.clash.service.util.TunCongestionResolverTest --tests com.github.kr328.clash.service.util.OperatorPolicyHeadersTest --tests com.github.kr328.clash.service.util.XDriveSecretRedactorTest --tests com.github.kr328.clash.service.util.YamlHardenerTest --tests com.github.kr328.clash.service.util.RealityCompatTest --tests com.github.kr328.clash.service.util.WritePipelineOracleFixtureTest --tests com.github.kr328.clash.service.util.ProfileServerGroupsTest --tests com.github.kr328.clash.service.util.ProfileServerSectionsTest --tests com.github.kr328.clash.service.mikan.MikanPanelTest --tests com.github.kr328.clash.service.util.AppRoutingTest --tests com.github.kr328.clash.service.util.DesyncOverlayPolicyTest --tests com.github.kr328.clash.service.util.DesyncProfileConfigTest --tests com.github.kr328.clash.service.util.RawConfigEditTest --tests com.github.kr328.clash.service.data.DatabaseMigrationTest :app:testAlphaDebugUnitTest --tests com.github.kr328.clash.util.AboutVersionsTest --tests com.github.kr328.clash.util.GitHubReleaseUpdateTest --tests com.github.kr328.clash.util.AppUpdateScheduleTest --tests com.github.kr328.clash.util.SectionRouteTest :design:testAlphaDebugUnitTest --tests com.github.kr328.clash.design.util.ProxyTransportLabelTest --tests com.github.kr328.clash.design.motion.SheetMotionTest --tests com.github.kr328.clash.design.adapter.ProxyPickerServerGroupFilterTest --tests com.github.kr328.clash.design.adapter.ProxyPickerTitlesTest --tests com.github.kr328.clash.design.adapter.VisibleOfflineGroupsTest --tests com.github.kr328.clash.design.view.LabelValueLayoutTest --tests com.github.kr328.clash.design.util.SurfaceInsetsTest --tests com.github.kr328.clash.design.model.DesyncStrategiesTest --tests com.github.kr328.clash.design.model.DesyncDeviceMethodsTest --max-workers=2
 
+      - name: Test the third-party notices tools
+        run: |
+          (cd scripts/notices && go test -count=1 .)
+          ./gradlew -p buildSrc test
+
       - name: Build Alpha Debug APK
         run: ./gradlew assembleAlphaDebug
+
+      # Every APK carries assets/licenses (licenses/README.md): the app's LICENSE and NOTICE and
+      # THIRD-PARTY-NOTICES.txt with each part of the app's terms.
+      - name: Check the licenses in the APKs
+        run: |
+          set -euo pipefail
+          apks=$(find app/build/outputs/apk -name '*.apk')
+          test -n "$apks"
+          for apk in $apks; do
+            for f in LICENSE NOTICE THIRD-PARTY-NOTICES.txt; do
+              unzip -l "$apk" "assets/licenses/$f" >/dev/null || { echo "::error::$apk lacks assets/licenses/$f"; exit 1; }
+            done
+          done
+          notices=$(unzip -p "$(echo "$apks" | head -n1)" assets/licenses/THIRD-PARTY-NOTICES.txt)
+          for want in "Java and Kotlin libraries" "org.nanohttpd:nanohttpd" "okhttp3/internal/publicsuffix/NOTICE" \
+            "Mikan's core, Go modules" "replaced by github.com/getmikan/utls" "SIL OPEN FONT LICENSE" \
+            "Panayiotis Lipiridis" "GeoLite2" "Mozilla Public License"; do
+            grep -qF "$want" <<< "$notices" || { echo "::error::THIRD-PARTY-NOTICES.txt lacks: $want"; exit 1; }
+          done
+          echo "THIRD-PARTY-NOTICES.txt: $(wc -c <<< "$notices") bytes in every APK"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

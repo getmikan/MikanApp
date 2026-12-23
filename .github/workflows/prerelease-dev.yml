@@ -101,6 +101,11 @@ jobs:
             cp "$apk" "release-artifacts/$out"
           done
 
+          # The third-party notices the APKs carry (assets/licenses), published next to them.
+          set -- release-artifacts/*.apk
+          unzip -p "$1" assets/licenses/THIRD-PARTY-NOTICES.txt > release-artifacts/THIRD-PARTY-NOTICES.txt
+          test -s release-artifacts/THIRD-PARTY-NOTICES.txt
+
           ls -la release-artifacts
 
       - name: Generate changelog
@@ -177,4 +182,4 @@ jobs:
               --latest=false
           fi
 
-          gh release upload dev-latest release-artifacts/*.apk --clobber
+          gh release upload dev-latest release-artifacts/*.apk release-artifacts/THIRD-PARTY-NOTICES.txt --clobber

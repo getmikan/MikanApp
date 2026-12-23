@@ -122,6 +122,17 @@ jobs:
             out="mikan-${flavor}-${abi}.apk"
             cp "$apk" "release-artifacts/$out"
           done
+          # The third-party notices every APK carries (assets/licenses), published next to them.
+          for apk in release-artifacts/*.apk; do
+            unzip -p "$apk" assets/licenses/THIRD-PARTY-NOTICES.txt > notices.txt
+            test -s notices.txt || { echo "::error::$apk has no assets/licenses/THIRD-PARTY-NOTICES.txt"; exit 1; }
+            if [ -f release-artifacts/THIRD-PARTY-NOTICES.txt ]; then
+              cmp -s notices.txt release-artifacts/THIRD-PARTY-NOTICES.txt || { echo "::error::$apk carries other notices"; exit 1; }
+            else
+              mv notices.txt release-artifacts/THIRD-PARTY-NOTICES.txt
+            fi
+          done
+          rm -f notices.txt
           ls -la release-artifacts
 
       - name: Verify release APK identity and signature
@@ -191,4 +202,4 @@ jobs:
           (cd release-artifacts && sha256sum *.apk > SHA256SUMS.txt)
           gh release create "${GITHUB_REF_NAME}" --verify-tag \
             --title "Mikan ${version}" "${flags[@]}" \
-            release-artifacts/*.apk release-artifacts/SHA256SUMS.txt
+            release-artifacts/*.apk release-artifacts/SHA256SUMS.txt release-artifacts/THIRD-PARTY-NOTICES.txt

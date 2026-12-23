@@ -185,3 +185,6 @@ contributors to these projects and preserve their original copyright notices.
 Geo data presets use [Meta rules dat](https://github.com/MetaCubeX/meta-rules-dat).
 
 Licensed under **GNU GPL v3.0**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+The licenses of the libraries, fonts, images and data the app is made of come
+with it in `assets/licenses/THIRD-PARTY-NOTICES.txt` of the APK, which every
+release also has as a file of its own; see [licenses/README.md](licenses/README.md).

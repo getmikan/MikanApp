@@ -1,0 +1,28 @@
+# The license of every Java and Kotlin library in the app, by Maven group.
+#
+# The build writes each library of the app with the license files of its group
+# into THIRD-PARTY-NOTICES.txt (buildSrc/src/main/kotlin/ThirdPartyNotices.kt),
+# and stops on a library whose group is not here: look up its license, put the
+# text in this folder when it is not here yet (with the copyright notice of the
+# library for licenses such as MIT and BSD), and add the group. A group that
+# ends in .* stands for itself and every group under it.
+#
+# Group                         License files in this folder
+androidx.*                      Apache-2.0.txt
+com.caverock                    Apache-2.0.txt
+com.github.kr328.kaidl          kaidl.txt
+com.google.android.material     Apache-2.0.txt
+com.google.auto.value           Apache-2.0.txt
+com.google.errorprone           Apache-2.0.txt
+com.google.guava                Apache-2.0.txt
+com.google.zxing                Apache-2.0.txt
+com.squareup.okhttp3            Apache-2.0.txt
+com.squareup.okio               Apache-2.0.txt
+dev.rikka.rikkax.preference     RikkaX.txt
+org.bouncycastle                BouncyCastle.txt
+org.jetbrains                   Apache-2.0.txt
+org.jetbrains.kotlin            Apache-2.0.txt
+org.jetbrains.kotlinx           Apache-2.0.txt
+org.jspecify                    Apache-2.0.txt
+org.nanohttpd                   nanohttpd.txt
+org.yaml                        Apache-2.0.txt

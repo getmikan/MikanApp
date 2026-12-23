@@ -1,0 +1,20 @@
+Root certificates
+================================================================================
+
+The core (libclash.so) embeds a bundle of root certificates, which it trusts
+along with those of the system: the root certificates of the Mozilla CA
+Certificate Program. Mozilla publishes them in certdata.txt of NSS under the
+Mozilla Public License, v. 2.0:
+
+    https://mozilla.org/MPL/2.0/
+
+The bundle is made from that file. The app's own release builds take it from
+the ca-certificates package of the Ubuntu machine they are built on, whose
+source, with certdata.txt, is at
+
+    https://launchpad.net/ubuntu/+source/ca-certificates
+
+and other builds embed curl's extract of certdata.txt that the source of the
+core (Citrus) keeps in component/ca. certdata.txt itself is at
+
+    https://raw.githubusercontent.com/mozilla-firefox/firefox/refs/heads/release/security/nss/lib/ckfw/builtins/certdata.txt

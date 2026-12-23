@@ -3,6 +3,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import org.gradle.api.GradleException
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
     kotlin("android")
@@ -196,4 +197,64 @@ afterEvaluate {
 
 tasks.getByName("clean", type = Delete::class) {
     delete(file(geoFilesDownloadDir))
+}
+
+// ── Third-party notices ─────────────────────────────────────────────────────
+// The app carries the terms of everything it is made of in assets/licenses: its own LICENSE
+// and NOTICE, and THIRD-PARTY-NOTICES.txt with the Java and Kotlin libraries, the Go modules
+// of the core, the fonts, images, geo databases and root certificates (licenses/README.md).
+// release.yml publishes the same file with the APKs.
+val goNoticesFile = layout.buildDirectory.file("third-party-notices/go.txt")
+val goNoticesTask = tasks.register<Exec>("goThirdPartyNotices") {
+    description = "Write the third-party notices of the Go core with scripts/notices"
+    // The patch series can change what the core is built from, so it goes first.
+    dependsOn(":core:applyCorePatches")
+    val golang = rootProject.file("core/src/foss/golang")
+    inputs.files(fileTree(rootProject.file("scripts/notices")))
+    inputs.files(
+        golang.resolve("go.mod"),
+        golang.resolve("go.sum"),
+        rootProject.file("core/src/main/golang/go.mod"),
+        rootProject.file("core/src/main/golang/go.sum"),
+    )
+    inputs.dir(rootProject.file("core/patches/mihomo"))
+    inputs.property(
+        "coreRevision",
+        providers.exec {
+            commandLine("git", "-C", golang.resolve("clash").absolutePath, "rev-parse", "HEAD")
+        }.standardOutput.asText.map { it.trim() },
+    )
+    outputs.file(goNoticesFile)
+    workingDir = rootProject.file("scripts/notices")
+    // go run builds the tool for this machine; the tool sets GOOS and GOARCH for each platform.
+    listOf("GOOS", "GOARCH", "GOARM", "GO386", "GOAMD64").forEach { environment.remove(it) }
+    commandLine(
+        "go", "run", ".", "-C", golang.absolutePath, "-name", "Mikan's core",
+        "-platforms", "android/arm64 android/arm android/386 android/amd64",
+        "-cgo", "1", "-tags", "foss,with_gvisor,cmfa", "-exclude", "cfa",
+        "-o", goNoticesFile.get().asFile.absolutePath, "cfa/native",
+    )
+    doFirst { goNoticesFile.get().asFile.parentFile.mkdirs() }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val notices = tasks.register<ThirdPartyNotices>(
+            "generate${variant.name.replaceFirstChar { it.uppercase() }}ThirdPartyNotices",
+        ) {
+            description = "Write the licenses folder of the ${variant.name} APK"
+            appName.set("Mikan")
+            libraries(
+                configurations.getByName("${variant.name}RuntimeClasspath").incoming.artifactView {
+                    componentFilter { it is ModuleComponentIdentifier }
+                }.artifacts,
+            )
+            licensesDirectory.set(rootProject.layout.projectDirectory.dir("licenses"))
+            goNotices.set(goNoticesFile)
+            dependsOn(goNoticesTask)
+            sections.set(listOf("FONTS.txt", "IMAGES.txt", "DATA.txt", "CERTIFICATES.txt"))
+            ownFiles.from(rootProject.file("LICENSE"), rootProject.file("NOTICE"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(notices, ThirdPartyNotices::outputDirectory)
+    }
 }
