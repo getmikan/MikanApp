@@ -30,7 +30,7 @@ class RealityCompatTest {
             server: 1.2.3.5
             port: 443
             password: pw
-            client-fingerprint: firefox
+            client-fingerprint: qq
             reality-opts:
               public-key: $pub
           - name: ok
@@ -76,7 +76,7 @@ class RealityCompatTest {
         assertEquals("chrome", p["r1"]!!["client-fingerprint"])
         assertEquals(true, (p["r1"]!!["reality-opts"] as Map<*, *>)["support-x25519mlkem768"])
         assertEquals("0123abcd", (p["r1"]!!["reality-opts"] as Map<*, *>)["short-id"])
-        // firefox (no ML-KEM in utls 1.8.8) -> chrome; flag on
+        // qq (QQ Browser 11.1, no ML-KEM) -> chrome; flag on
         assertEquals("chrome", p["r2"]!!["client-fingerprint"])
         assertEquals(true, (p["r2"]!!["reality-opts"] as Map<*, *>)["support-x25519mlkem768"])
     }
@@ -89,6 +89,23 @@ class RealityCompatTest {
         assertFalse(p["plain"]!!.containsKey("reality-opts"))
         assertFalse(p["ss"]!!.containsKey("client-fingerprint"))
         assertEquals("chrome", p["ok"]!!["client-fingerprint"])
+    }
+
+    @Test
+    fun keepsTheFingerprintsWithMlkemInCitrus() {
+        for (fp in listOf("firefox", "safari", "ios", "edge", "firefox160", "edge157", "chrome155")) {
+            val yaml = "proxies:\n  - name: a\n    type: vless\n    server: 1.1.1.1\n    port: 443\n" +
+                "    uuid: 9b0e8a1e-1b2c-4d3e-8f90-123456789abc\n    client-fingerprint: $fp\n" +
+                "    reality-opts:\n      public-key: $pub\n"
+            val p = proxies(RealityCompat.applyToText(yaml)!!)
+            assertEquals(fp, p["a"]!!["client-fingerprint"], fp)
+            assertEquals(true, (p["a"]!!["reality-opts"] as Map<*, *>)["support-x25519mlkem768"], fp)
+        }
+        for (fp in listOf("android", "360", "randomized", "ios14")) {
+            val yaml = "proxies:\n  - {name: a, type: vless, server: 1.1.1.1, port: 443, uuid: 9b0e8a1e-1b2c-4d3e-8f90-123456789abc, " +
+                "client-fingerprint: $fp, reality-opts: {public-key: $pub}}\n"
+            assertEquals("chrome", proxies(RealityCompat.applyToText(yaml)!!)["a"]!!["client-fingerprint"], fp)
+        }
     }
 
     @Test
@@ -122,7 +139,7 @@ class RealityCompatTest {
         // ("ok" carries the flag in the source itself, so a whole-text check would be wrong).
         assertFalse((proxies(off)["r1"]!!["reality-opts"] as Map<*, *>).containsKey("support-x25519mlkem768"))
         assertFalse(proxies(off)["r1"]!!.containsKey("client-fingerprint"))
-        assertEquals("firefox", proxies(off)["r2"]!!["client-fingerprint"])
+        assertEquals("qq", proxies(off)["r2"]!!["client-fingerprint"])
         val on = ConfigComposer.compose(base, UserLayer(), geo, com.github.kr328.clash.service.model.ProxyHardeningMode.Off, realityCompat = true)
         assertTrue(on.contains("support-x25519mlkem768: true"))
         assertEquals("chrome", proxies(on)["r2"]!!["client-fingerprint"])
